@@ -33,6 +33,12 @@ Run the component tests:
 npm test
 ```
 
+Run them with line coverage (fails below 90%):
+
+```bash
+npm run coverage
+```
+
 ## Connect to the local platform
 
 From the repository root, start the Java API, Python service, PostgreSQL, Redis, and Keycloak with Docker Compose:
@@ -45,4 +51,4 @@ In a second terminal, run the frontend with `cd frontend && npm install && npm r
 
 ## Tests and build
 
-Vitest and React Testing Library cover the visible approval workflow and enforce that demo decisions do not trigger a payment. GitHub Actions runs the frontend tests and production build on pushes and pull requests.
+Vitest and React Testing Library cover the visible approval workflow and enforce that demo decisions do not trigger a payment. GitHub Actions runs the frontend tests with a 90% line coverage gate and the production build on pushes and pull requests.

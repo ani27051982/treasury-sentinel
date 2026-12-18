@@ -1,5 +1,5 @@
 // Author: Animesh Kumar Dubey
-package knowledge;
+package com.portfolio.knowledge;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.data.redis.connection.RedisConnection;

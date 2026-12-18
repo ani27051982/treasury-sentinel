@@ -1,5 +1,5 @@
 // Author: Animesh Kumar Dubey
-package knowledge;
+package com.portfolio.knowledge;
 
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.jdbc.core.JdbcTemplate;
