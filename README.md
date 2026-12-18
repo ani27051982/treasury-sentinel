@@ -3,7 +3,6 @@
 # Treasury Sentinel
 
 [![CI](https://img.shields.io/github/actions/workflow/status/ani27051982/treasury-sentinel/ci.yml?branch=main&label=CI)](https://github.com/ani27051982/treasury-sentinel/actions/workflows/ci.yml)
-[![Coverage](https://codecov.io/github/ani27051982/treasury-sentinel/branch/main/graph/badge.svg)](https://codecov.io/github/ani27051982/treasury-sentinel)
 [![Python coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/treasury-sentinel/badges/coverage-python.json)](https://github.com/ani27051982/treasury-sentinel/actions/workflows/ci.yml)
 [![Java coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/treasury-sentinel/badges/coverage-java.json)](https://github.com/ani27051982/treasury-sentinel/actions/workflows/ci.yml)
 [![Frontend coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/ani27051982/treasury-sentinel/badges/coverage-frontend.json)](https://github.com/ani27051982/treasury-sentinel/actions/workflows/ci.yml)
