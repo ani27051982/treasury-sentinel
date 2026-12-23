@@ -18,7 +18,7 @@ from datetime import datetime
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "e2e"))
-from platform_client import Person, call, check, compose, decide, held_case, rail, sql, wait_for
+from platform_client import Answer, Person, call, check, compose, decide, held_case, rail, sql, stamp, wait_for
 
 TOXIPROXY = "http://localhost:8474"
 RUN = f"fault-{int(time.time())}"
@@ -197,12 +197,15 @@ def redis_away() -> None:
 
 def database_away() -> None:
     """The one thing that everything needs. Nobody is told that a payment was taken when it was not."""
+    same = {"beneficiaryCountry": "DE", "requestedAt": stamp()}  # a repeat has to be the same in everything
+
+    def send() -> list[Answer]:
+        return [aurora.pay(f"{RUN}-dark-{n}", 80.35, "DEMODE000000000777", **same) for n in range(3)]
+
     compose("stop", "postgres")
     print("\n-- the database is stopped", flush=True)
     try:
-        answers = [
-            aurora.pay(f"{RUN}-dark-{n}", 80.35, "DEMODE000000000777", beneficiaryCountry="DE") for n in range(3)
-        ]
+        answers = send()
         codes = sorted({answer.status for answer in answers})
         check(all(code >= 500 for code in codes), f"no payment is confirmed ({codes})")
     finally:
@@ -210,8 +213,7 @@ def database_away() -> None:
         print("-- the database is back", flush=True)
 
     def taken() -> list[str]:
-        again = [aurora.pay(f"{RUN}-dark-{n}", 80.35, "DEMODE000000000777", beneficiaryCountry="DE") for n in range(3)]
-        return [answer["id"] for answer in again if answer.status in (200, 202)]
+        return [answer["id"] for answer in send() if answer.status in (200, 202)]
 
     wait_for(lambda: len(taken()) == 3, "the same payments are taken on another try", 90)
     check(sql(f"SELECT count(*) FROM payment WHERE event_key LIKE '{RUN}-dark-%'") == "3", "each of them once")

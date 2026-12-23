@@ -47,6 +47,12 @@ async function heldPayment(request: APIRequestContext, amount: number): Promise<
   return (await sent.json()).id;
 }
 
+/** Signing out ends at the sign-in page, which then belongs to the next person. */
+async function signOut(page: Page) {
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.locator("#username")).toBeVisible();
+}
+
 /** The WCAG rules, no sideways scrolling on a phone, and a picture at both widths. */
 async function look(page: Page, name: string) {
   await page.evaluate(() => document.fonts.ready);
@@ -101,10 +107,10 @@ test("a large payment needs a senior approver", async ({ page, request }) => {
   await page.getByLabel("Why").fill("Nobody at the supplier knows this account.");
   await page.getByRole("button", { name: "Propose" }).click();
   await expect(page.getByText("You proposed this, so another person has to confirm it.")).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await open(page, "mona", `cases/${id}`);
   await expect(page.getByText("A senior approver has to confirm it.")).toBeVisible();
-  await page.getByRole("button", { name: "Sign out" }).click();
+  await signOut(page);
   await open(page, "sana", `cases/${id}`);
   await page.getByRole("button", { name: "Confirm: send the payment back" }).click();
   await expect(page.getByText("This case is closed since")).toBeVisible();

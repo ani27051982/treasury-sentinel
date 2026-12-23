@@ -4,6 +4,8 @@ import react from "@vitejs/plugin-react";
 
 export default defineConfig({
   plugins: [react()],
+  // Fonts stay files of their own: the content security policy allows no data: addresses for them.
+  build: { assetsInlineLimit: 0 },
   // Port 3000 matches the redirect URI registered in the local Keycloak realm. For work on the console,
   // stop the gateway container, publish the API on 8080 and run "npm run dev".
   server: { port: 3000, strictPort: true, proxy: { "/api": "http://localhost:8080" } },
