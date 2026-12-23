@@ -1,0 +1,179 @@
+# Author: Animesh Kumar Dubey
+server:
+  port: ${SERVER_PORT:8088}
+spring:
+  application:
+    name: treasury-gateway
+  # Carries the trace id across reactive threads, into log lines and the X-Trace-Id header.
+  reactor:
+    context-propagation: auto
+  data:
+    redis:
+      url: ${REDIS_URL:redis://localhost:6382}
+      # A slow Redis must not slow the callers: after this the request passes without being counted.
+      timeout: 200ms
+      connect-timeout: 500ms
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8083/realms/treasury}
+          jwk-set-uri: ${OIDC_JWK_SET_URI:${OIDC_ISSUER_URI:http://localhost:8083/realms/treasury}/protocol/openid-connect/certs}
+          audiences: ${OIDC_AUDIENCE:treasury-api}
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 1000
+            response-timeout: 10s
+          default-filters:
+            - RemoveResponseHeader=Server
+            - AddResponseHeader=X-Content-Type-Options, nosniff
+            - name: RequestSize
+              args:
+                maxSize: 256KB
+          routes:
+            # Payments and balances from the company's own systems. Without a key that makes a repeat
+            # harmless they do not get into this lane, and the API refuses them.
+            - id: events
+              uri: ${API_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/v1/payment-events,/api/v1/balance-events
+                - Method=POST
+                - Header=Idempotency-Key, .+
+              filters:
+                - AddResponseHeader=Cache-Control, no-store
+                - name: RequestRateLimiter
+                  args:
+                    key-resolver: "#{@tenantKey}"
+                    redis-rate-limiter.replenishRate: ${LIMIT_EVENTS_RATE:100}
+                    redis-rate-limiter.burstCapacity: ${LIMIT_EVENTS_BURST:200}
+                # A breaker and a bulkhead of its own: a flood of events cannot keep people from deciding.
+                - name: CircuitBreaker
+                  args:
+                    name: treasury-events
+                    fallbackUri: forward:/fallback/writes
+            # Reading is safe to repeat, so this is the only route with retries.
+            - id: reads
+              uri: ${API_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/**
+                - Method=GET
+              filters:
+                - AddResponseHeader=Cache-Control, no-store
+                - name: RequestRateLimiter
+                  args: &userLimit
+                    key-resolver: "#{@userKey}"
+                    redis-rate-limiter.replenishRate: ${LIMIT_USER_RATE:20}
+                    redis-rate-limiter.burstCapacity: ${LIMIT_USER_BURST:40}
+                - name: CircuitBreaker
+                  args:
+                    name: treasury-api
+                    fallbackUri: forward:/fallback/reads
+                - name: Retry
+                  args:
+                    retries: 2
+                    methods: GET
+                    statuses: BAD_GATEWAY,SERVICE_UNAVAILABLE,GATEWAY_TIMEOUT
+                    backoff:
+                      firstBackoff: 50ms
+                      maxBackoff: 200ms
+                      factor: 2
+            - id: writes
+              uri: ${API_URL:http://localhost:8080}
+              predicates:
+                - Path=/api/**
+              filters:
+                - AddResponseHeader=Cache-Control, no-store
+                - name: RequestRateLimiter
+                  args: *userLimit
+                - name: CircuitBreaker
+                  args:
+                    name: treasury-api
+                    fallbackUri: forward:/fallback/writes
+            # The console has the same address as the API, so no cross-site rules are needed.
+            - id: console
+              uri: ${CONSOLE_URL:http://localhost:3000}
+              predicates:
+                - Path=/**
+                - Method=GET,HEAD
+gateway:
+  address-limit:
+    rate: ${LIMIT_ADDRESS_RATE:500}
+    burst: ${LIMIT_ADDRESS_BURST:1000}
+  # How many of our own load balancers stand in front and add to X-Forwarded-For.
+  trusted-proxies: ${TRUSTED_PROXIES:0}
+resilience4j:
+  circuitbreaker:
+    instances:
+      treasury-api: &breaker
+        sliding-window-size: 20
+        minimum-number-of-calls: 10
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+        # Too many calls at once is our own limit, not a failure of the API.
+        ignore-exceptions:
+          - io.github.resilience4j.bulkhead.BulkheadFullException
+      treasury-events: *breaker
+  bulkhead:
+    instances:
+      # Without these the default is only 25.
+      treasury-api:
+        max-concurrent-calls: ${MAX_CONCURRENT_CALLS:100}
+        max-wait-duration: 0
+      treasury-events:
+        max-concurrent-calls: ${MAX_CONCURRENT_EVENTS:150}
+        max-wait-duration: 0
+  timelimiter:
+    instances:
+      treasury-api: &answer
+        timeout-duration: 11s
+      treasury-events: *answer
+management:
+  # Health has its own port, which the outside never reaches.
+  server:
+    port: ${MANAGEMENT_PORT:9080}
+  endpoints:
+    web:
+      exposure:
+        include: health,info
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    redis:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: ${TRACE_SAMPLING:1.0}
+    export:
+      enabled: ${OTEL_ENABLED:false}
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_LOGS_ENABLED:false}
+  opentelemetry:
+    resource-attributes:
+      service.name: treasury-gateway
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: ${OTEL_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: 15s
