@@ -66,13 +66,14 @@ def events_and_people(results: Path) -> None:
 
 
 def many_decisions() -> None:
-    source, maker, checker = Person("aurora-payments"), Person("ravi"), Person("mona")
+    source, maker, checker = Person("aurora-payments"), Person("ravi"), Person("sana")
     before = rail()
     for person in (source, maker, checker):
         check(person.token, f"{person.name} is signed in", quiet=True)
+    # Over the limit that always needs people, because the model soon finds many large payments usual.
     with ThreadPoolExecutor(5) as pool:
         cases = list(
-            pool.map(lambda n: held_case(source, maker, f"{RUN}-decide-{n}", 600_000 + n, True), range(DECISIONS))
+            pool.map(lambda n: held_case(source, maker, f"{RUN}-decide-{n}", 5_100_000 + n, True), range(DECISIONS))
         )
         list(pool.map(lambda case: decide(case, maker, checker), cases))
     ids = ",".join(f"'{case}'" for case in cases)
