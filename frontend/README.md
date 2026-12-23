@@ -1,54 +1,28 @@
 <!-- Author: Animesh Kumar Dubey -->
 
-# Treasury Sentinel Frontend
+# Console
 
-React + TypeScript operations console for liquidity forecasts, payment-risk cases, model health, and maker/checker review. The current frontend uses clearly labeled synthetic/demo data. Approve and reject controls update demo state only; they do not move money or call payment rails.
+React and TypeScript, served by nginx behind the API gateway. It shows only what the API answers and has no
+data of its own. The start page, held payments with their evidence, approvals, liquidity, what-if runs, models,
+reports and the audit trail are separate pages; the last two are for auditors.
 
-## Requirements
+Start the platform from the root of the repository and open <http://localhost:3000>. The users are in the
+[main README](../README.md#run-it).
 
-- Node.js 20.19+ or 22.12+ (Node.js 22 LTS recommended)
-- npm 10+
-- Backend services are optional for the demo UI; configure API URLs only when running the integrated stack.
-
-## Install and run locally
-
-```bash
-cd frontend
-npm install
-npm run dev
-```
-
-Open the local URL printed by Vite, usually `http://localhost:5173`.
-
-To build and preview the production bundle:
+To work on the console itself, stop the gateway, publish the API and start Vite in its place, on the address
+that Keycloak knows:
 
 ```bash
-npm run build
-npm run preview
+docker compose -f docker-compose.yml -f docker-compose.test.yml up --build --wait
+docker compose stop gateway
+npm ci && npm run dev
 ```
 
-Run the component tests:
+| Command | Does |
+|---|---|
+| `npm run coverage` | Tests with Vitest and Testing Library. Fails under 99% of lines or branches |
+| `npm run build` | Checks the types and builds |
+| `npm run e2e` | Four stories in Chromium against the running platform, with the WCAG 2.2 AA rules and the width of a phone. Run `npx playwright install chromium` once before |
 
-```bash
-npm test
-```
-
-Run them with line coverage (fails below 90%):
-
-```bash
-npm run coverage
-```
-
-## Connect to the local platform
-
-From the repository root, start the Java API, Python service, PostgreSQL, Redis, and Keycloak with Docker Compose:
-
-```bash
-docker compose up --build
-```
-
-In a second terminal, run the frontend with `cd frontend && npm install && npm run dev`. The app remains safe to explore without backend connectivity. API integration and OIDC login are wired as the service endpoints are implemented; never place client secrets in frontend environment variables.
-
-## Tests and build
-
-Vitest and React Testing Library cover the visible approval workflow and enforce that demo decisions do not trigger a payment. GitHub Actions runs the frontend tests with a 90% line coverage gate and the production build on pushes and pull requests.
+The tokens stay in memory, so a reload signs in again through Keycloak's own session. Nothing is stored in the
+browser. A content security policy allows only this address and Keycloak.

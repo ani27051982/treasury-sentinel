@@ -141,15 +141,15 @@ def kafka_cut() -> None:
     """Kafka carries news to others. Screening and decisions do not need it."""
     since = time.time()
     with Broken("kafka"):
-        case = held_case(aurora, ravi, f"{RUN}-no-kafka")
+        case, other = (held_case(aurora, ravi, f"{RUN}-no-kafka-{n}") for n in range(2))
         check(wait_status(ordinary("no-kafka"), "PASSED"), "payments are screened")
         decide(case, ravi, mona)
         wait_for(lambda: outcome(case) == "RELEASED", "two people release a payment", 60)
         expect_alert("OutboxNotDraining", since)
     waiting = "SELECT count(*) FROM outbox_event WHERE status = 'PENDING'"
     wait_for(lambda: sql(waiting) == "0", "all waiting news went out", 120)
-    advice = lambda: ravi.get(f"/cases/{case}")["recommendation"]  # noqa: E731
-    wait_for(advice, "and the investigation of that payment was written", 120)
+    advice = lambda: ravi.get(f"/cases/{other}")["recommendation"]  # noqa: E731
+    wait_for(advice, "and the investigation of a held payment was written", 120)
 
 
 def api_killed() -> None:

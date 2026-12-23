@@ -13,5 +13,6 @@ services:
     ports: ["127.0.0.1:8001:8000"]
   # So that nobody has to wait for the clock.
   treasury-api:
+    ports: ["127.0.0.1:8080:8080"]
     environment:
       TREASURY_EVERY_ARCHIVE: PT15S
