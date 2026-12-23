@@ -13,6 +13,7 @@ import com.animesh.treasury.audit.AuditArchive;
 import com.animesh.treasury.audit.AuditTrail;
 import com.animesh.treasury.config.TreasuryProperties;
 import com.animesh.treasury.config.TreasuryProperties.Audit;
+import com.animesh.treasury.config.TreasuryProperties.Audit.Storage;
 import com.animesh.treasury.overview.Gauges;
 import com.sun.net.httpserver.HttpServer;
 import io.micrometer.core.instrument.MeterRegistry;
@@ -112,7 +113,7 @@ class AuditTest extends Platform {
         System.setProperty("aws.accessKeyId", "test");
         System.setProperty("aws.secretAccessKey", "test");
         write(3);
-        TreasuryProperties settings = new TreasuryProperties(null, null, null, null, null, null, new Audit(true, "audit-files",
+        TreasuryProperties settings = new TreasuryProperties(null, null, null, null, null, null, new Audit(true, Storage.S3, "audit-files",
                 "http://127.0.0.1:" + storage.getAddress().getPort(), "eu-central-1", true, Duration.ofDays(10)));
         try (AuditArchive archive = new AuditArchive(trail, sql, json, settings, clock)) {
             clock.ahead(Duration.ofMinutes(5));
@@ -131,7 +132,7 @@ class AuditTest extends Platform {
                 "PUT /audit-files/audit/" + company + "/000000000004-000000000004.ndjson COMPLIANCE");
         assertThat(read(as("otto", "AUDITOR"), "/api/v1/audit/archive")).hasSize(2);
         new AuditArchive(trail, sql, json, new TreasuryProperties(null, null, null, null, null, null,
-                new Audit(true, "b", "", "eu-central-1", false, Duration.ofDays(1))), clock).close(); // Amazon S3 itself
+                new Audit(true, Storage.S3, "b", "", "eu-central-1", false, Duration.ofDays(1))), clock).close(); // Amazon S3 itself
     }
 
     @Test

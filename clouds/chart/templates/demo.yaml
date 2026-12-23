@@ -1,0 +1,13 @@
+{{/* Author: Animesh Kumar Dubey */}}
+{{- if .Values.demo.enabled }}
+{{- $data := dict "volumes" (list (dict "name" "data" "emptyDir" dict)) "mounts" (list (dict "name" "data" "mountPath" "/data")) }}
+{{ include "treasury.workload" (merge (dict "root" $ "component" "rail" "image" "treasury-simulator"
+  "env" (include "treasury.fromSecret" (dict "root" $ "keys" (list "RAIL_SIGNING_SECRET"))) "ports" (dict "http" 8091)
+  "probe" (dict "alive" "/health" "ready" "/health" "port" "http")) $data) }}
+---
+{{ include "treasury.workload" (dict "root" $ "component" "feeds" "image" "treasury-simulator"
+  "command" (list "python" "-m" "app.feeds") "env" (include "treasury.env.kafka" $)) }}
+---
+{{ include "treasury.workload" (merge (dict "root" $ "component" "warehouse" "image" "treasury-warehouse"
+  "env" "- {name: HOME, value: /tmp}" "ports" (dict "http" 8020)) $data) }}
+{{- end }}

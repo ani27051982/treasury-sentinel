@@ -1,0 +1,57 @@
+{{/* Author: Animesh Kumar Dubey */}}
+{{- $probe := dict "alive" "/actuator/health/liveness" "ready" "/actuator/health/readiness" "port" "management" }}
+# The only door from outside: the console and the API share its address.
+{{ include "treasury.workload" (dict "root" $ "component" "gateway" "image" "treasury-gateway"
+  "env" (include "treasury.env.gateway" $) "ports" (dict "http" 8080 "management" 9080) "probe" $probe) }}
+---
+{{ include "treasury.workload" (dict "root" $ "component" "treasury-api" "image" "treasury-api" "account" "api" "stable" true
+  "env" (include "treasury.env.treasury-api" $) "ports" (dict "http" 8080) "probe" (merge (dict "port" "http") $probe)) }}
+---
+{{ include "treasury.workload" (dict "root" $ "component" "console" "image" "treasury-console" "user" 101
+  "env" (include "treasury.env.console" $) "ports" (dict "http" 8080)
+  "probe" (dict "alive" "/health" "ready" "/health" "port" "http")
+  "volumes" (list (dict "name" "conf" "emptyDir" dict)) "mounts" (list (dict "name" "conf" "mountPath" "/etc/nginx/conf.d"))) }}
+---
+{{ include "treasury.workload" (dict "root" $ "component" "risk-service" "image" "treasury-risk" "account" "models"
+  "env" (include "treasury.env.models" $) "ports" (dict "http" 8000)
+  "probe" (dict "alive" "/health" "ready" "/health/ready" "port" "http")) }}
+{{- range $name, $job := dict "stream-processor" "stream" "investigator" "investigations" "analytics-loader" "analytics" "model-monitor" "monitor" }}
+---
+{{ include "treasury.workload" (dict "root" $ "component" $name "image" "treasury-risk" "account" "models"
+  "command" (list "python" "-m" "app.worker" $job) "env" (include "treasury.env.models" $)) }}
+{{- end }}
+---
+{{ include "treasury.workload" (dict "root" $ "component" "trainer" "image" "treasury-trainer" "account" "models"
+  "env" (include "treasury.env.models" $)) }}
+---
+# Makes the Kafka topics that are missing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  {{- include "treasury.metadata" (dict "root" $ "suffix" (printf "topics-%s" (.Chart.Version | replace "." "-"))) | nindent 2 }}
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        {{- include "treasury.labels" (dict "root" $ "component" "topics") | nindent 8 }}
+        {{- with .Values.serviceAccounts.models.podLabels }}
+        {{- toYaml . | nindent 8 }}
+        {{- end }}
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: {{ .Values.serviceAccounts.models.name }}
+      {{- include "treasury.pod" (dict "root" $ "spec" dict) | nindent 6 }}
+      containers:
+        - name: topics
+          {{- include "treasury.image" (dict "root" $ "image" "treasury-risk") | nindent 10 }}
+          command: ["python", "-m", "app.topics"]
+          env:
+            {{- include "treasury.env.kafka" $ | trim | nindent 12 }}
+            {{- include "treasury.env.kafkaPython" $ | nindent 12 }}
+            - {name: KAFKA_TOPIC_COPIES, value: {{ .Values.config.kafka.topicCopies | quote }}}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            {{- toYaml .Values.containerSecurityContext | nindent 12 }}

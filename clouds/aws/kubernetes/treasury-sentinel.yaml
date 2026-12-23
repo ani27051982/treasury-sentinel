@@ -1,0 +1,1630 @@
+# Author: Animesh Kumar Dubey
+# Made by clouds/check_chart.sh write. Change the chart, not this file.
+---
+# Source: treasury-sentinel/templates/network.yaml
+# Nothing may reach these pods, except what the policies below allow.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: treasury-sentinel-closed
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+  policyTypes: [Ingress]
+
+---
+# Source: treasury-sentinel/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: treasury-sentinel-gateway
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: gateway
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - ipBlock:
+            cidr: 10.40.0.0/16
+      ports: [{protocol: TCP, port: 8080}]
+
+---
+# Source: treasury-sentinel/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: treasury-sentinel-treasury-api
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: treasury-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: treasury-api
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: gateway
+      ports: [{protocol: TCP, port: 8080}]
+
+---
+# Source: treasury-sentinel/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: treasury-sentinel-console
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: console
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: gateway
+      ports: [{protocol: TCP, port: 8080}]
+
+---
+# Source: treasury-sentinel/templates/network.yaml
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: treasury-sentinel-risk-service
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: risk-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: risk-service
+  policyTypes: [Ingress]
+  ingress:
+    - from:
+        - podSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: treasury-api
+      ports: [{protocol: TCP, port: 8000}]
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: treasury-sentinel-gateway
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: gateway
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: treasury-sentinel-treasury-api
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: treasury-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: treasury-api
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: treasury-sentinel-console
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: console
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: treasury-sentinel-risk-service
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: risk-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: risk-service
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: treasury-sentinel-investigator
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: investigator
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: investigator
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: treasury-sentinel-stream-processor
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: stream-processor
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  maxUnavailable: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: stream-processor
+
+---
+# Source: treasury-sentinel/templates/access.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: treasury-api
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+# The clouds add a token of their own to the pod. Nothing here talks to Kubernetes.
+automountServiceAccountToken: false
+
+---
+# Source: treasury-sentinel/templates/access.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: treasury-models
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+# The clouds add a token of their own to the pod. Nothing here talks to Kubernetes.
+automountServiceAccountToken: false
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: treasury-sentinel-gateway
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: gateway
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+    - {name: management, port: 9080, targetPort: management}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: treasury-sentinel-treasury-api
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: treasury-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: treasury-api
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: treasury-sentinel-console
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: console
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: treasury-sentinel-risk-service
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: risk-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  selector:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: risk-service
+  ports:
+    - {name: http, port: 8000, targetPort: http}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+# The only door from outside: the console and the API share its address.
+
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-gateway
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: gateway
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: gateway
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: gateway
+      containers:
+        - name: gateway
+          image: "<registry_url>/treasury-gateway:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+            - {name: management, containerPort: 9080}
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: API_URL, value: http://treasury-sentinel-treasury-api:8080}
+            - {name: CONSOLE_URL, value: http://treasury-sentinel-console:8080}
+            - {name: TRUSTED_PROXIES, value: "1"}
+            - {name: LIMIT_ADDRESS_RATE, value: "500"}
+            - {name: LIMIT_ADDRESS_BURST, value: "1000"}
+            - {name: LIMIT_EVENTS_RATE, value: "100"}
+            - {name: LIMIT_EVENTS_BURST, value: "200"}
+            - {name: LIMIT_USER_RATE, value: "20"}
+            - {name: LIMIT_USER_BURST, value: "40"}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: management}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: management}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 200m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-console
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: console
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: console
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: console
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 101
+        runAsGroup: 101
+        runAsNonRoot: true
+        runAsUser: 101
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: console
+      containers:
+        - name: console
+          image: "<registry_url>/treasury-console:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: OIDC_URL, value: "https://sso.example.com"}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: 250m
+              memory: 128Mi
+            requests:
+              cpu: 20m
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+            - mountPath: /etc/nginx/conf.d
+              name: conf
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+        - emptyDir: {}
+          name: conf
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-risk-service
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: risk-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: risk-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: risk-service
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      serviceAccountName: treasury-models
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: risk-service
+      containers:
+        - name: risk-service
+          image: "<registry_url>/treasury-risk:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8000}
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "AWS_MSK_IAM"}
+            - {name: AWS_REGION, value: "eu-west-1"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: DATABASE_PASSWORD}}
+            - name: SNOWFLAKE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: SNOWFLAKE_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://treasury:$(DATABASE_PASSWORD)@<db_endpoint>:5432/treasury?sslmode=require"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: SNOWFLAKE_ACCOUNT, value: "<account>"}
+            - {name: SNOWFLAKE_USER, value: "TREASURY_LOADER"}
+            - {name: SNOWFLAKE_DATABASE, value: "TREASURY"}
+            - {name: SNOWFLAKE_WAREHOUSE, value: "TREASURY_WH"}
+          startupProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /health/ready, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-analytics-loader
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: analytics-loader
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: analytics-loader
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: analytics-loader
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      serviceAccountName: treasury-models
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: analytics-loader
+      containers:
+        - name: analytics-loader
+          image: "<registry_url>/treasury-risk:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","analytics"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "AWS_MSK_IAM"}
+            - {name: AWS_REGION, value: "eu-west-1"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: DATABASE_PASSWORD}}
+            - name: SNOWFLAKE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: SNOWFLAKE_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://treasury:$(DATABASE_PASSWORD)@<db_endpoint>:5432/treasury?sslmode=require"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: SNOWFLAKE_ACCOUNT, value: "<account>"}
+            - {name: SNOWFLAKE_USER, value: "TREASURY_LOADER"}
+            - {name: SNOWFLAKE_DATABASE, value: "TREASURY"}
+            - {name: SNOWFLAKE_WAREHOUSE, value: "TREASURY_WH"}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-investigator
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: investigator
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: investigator
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: investigator
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      serviceAccountName: treasury-models
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: investigator
+      containers:
+        - name: investigator
+          image: "<registry_url>/treasury-risk:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","investigations"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "AWS_MSK_IAM"}
+            - {name: AWS_REGION, value: "eu-west-1"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: DATABASE_PASSWORD}}
+            - name: SNOWFLAKE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: SNOWFLAKE_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://treasury:$(DATABASE_PASSWORD)@<db_endpoint>:5432/treasury?sslmode=require"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: SNOWFLAKE_ACCOUNT, value: "<account>"}
+            - {name: SNOWFLAKE_USER, value: "TREASURY_LOADER"}
+            - {name: SNOWFLAKE_DATABASE, value: "TREASURY"}
+            - {name: SNOWFLAKE_WAREHOUSE, value: "TREASURY_WH"}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-model-monitor
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: model-monitor
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: model-monitor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: model-monitor
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      serviceAccountName: treasury-models
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: model-monitor
+      containers:
+        - name: model-monitor
+          image: "<registry_url>/treasury-risk:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","monitor"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "AWS_MSK_IAM"}
+            - {name: AWS_REGION, value: "eu-west-1"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: DATABASE_PASSWORD}}
+            - name: SNOWFLAKE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: SNOWFLAKE_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://treasury:$(DATABASE_PASSWORD)@<db_endpoint>:5432/treasury?sslmode=require"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: SNOWFLAKE_ACCOUNT, value: "<account>"}
+            - {name: SNOWFLAKE_USER, value: "TREASURY_LOADER"}
+            - {name: SNOWFLAKE_DATABASE, value: "TREASURY"}
+            - {name: SNOWFLAKE_WAREHOUSE, value: "TREASURY_WH"}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-stream-processor
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: stream-processor
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: stream-processor
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: stream-processor
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      serviceAccountName: treasury-models
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: stream-processor
+      containers:
+        - name: stream-processor
+          image: "<registry_url>/treasury-risk:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python","-m","app.worker","stream"]
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "AWS_MSK_IAM"}
+            - {name: AWS_REGION, value: "eu-west-1"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: DATABASE_PASSWORD}}
+            - name: SNOWFLAKE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: SNOWFLAKE_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://treasury:$(DATABASE_PASSWORD)@<db_endpoint>:5432/treasury?sslmode=require"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: SNOWFLAKE_ACCOUNT, value: "<account>"}
+            - {name: SNOWFLAKE_USER, value: "TREASURY_LOADER"}
+            - {name: SNOWFLAKE_DATABASE, value: "TREASURY"}
+            - {name: SNOWFLAKE_WAREHOUSE, value: "TREASURY_WH"}
+          resources:
+            limits:
+              cpu: "1"
+              memory: 768Mi
+            requests:
+              cpu: 100m
+              memory: 256Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: treasury-sentinel-trainer
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: trainer
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: trainer
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: trainer
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      serviceAccountName: treasury-models
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: trainer
+      containers:
+        - name: trainer
+          image: "<registry_url>/treasury-trainer:0.2.0"
+          imagePullPolicy: IfNotPresent
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: KAFKA_SASL_MECHANISM, value: "AWS_MSK_IAM"}
+            - {name: AWS_REGION, value: "eu-west-1"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: DATABASE_PASSWORD}}
+            - name: SNOWFLAKE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: SNOWFLAKE_PASSWORD}}
+            - {name: DATABASE_URL, value: "postgresql://treasury:$(DATABASE_PASSWORD)@<db_endpoint>:5432/treasury?sslmode=require"}
+            - {name: VECTOR_STORE, value: "pgvector"}
+            - {name: SNOWFLAKE_ACCOUNT, value: "<account>"}
+            - {name: SNOWFLAKE_USER, value: "TREASURY_LOADER"}
+            - {name: SNOWFLAKE_DATABASE, value: "TREASURY"}
+            - {name: SNOWFLAKE_WAREHOUSE, value: "TREASURY_WH"}
+          resources:
+            limits:
+              cpu: "4"
+              memory: 4Gi
+            requests:
+              cpu: 100m
+              memory: 1Gi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: treasury-sentinel-gateway
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: gateway
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: treasury-sentinel-gateway}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: treasury-sentinel-risk-service
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: risk-service
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: treasury-sentinel-risk-service}
+  minReplicas: 2
+  maxReplicas: 6
+  metrics:
+    - type: Resource
+      resource: {name: cpu, target: {type: Utilization, averageUtilization: 70}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: treasury-sentinel-treasury-api
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/component: treasury-api
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  replicas: 2
+  serviceName: treasury-sentinel-treasury-api
+  # All at once: the pods share the work through the database and need no order.
+  podManagementPolicy: Parallel
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: treasury-sentinel
+      app.kubernetes.io/instance: treasury-sentinel
+      app.kubernetes.io/component: treasury-api
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: treasury-api
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      serviceAccountName: treasury-api
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      # Longer than one step of any of the services takes.
+      terminationGracePeriodSeconds: 45
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app.kubernetes.io/name: treasury-sentinel
+              app.kubernetes.io/instance: treasury-sentinel
+              app.kubernetes.io/component: treasury-api
+      containers:
+        - name: treasury-api
+          image: "<registry_url>/treasury-api:0.2.0"
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          env:
+            - {name: OTEL_ENABLED, value: "true"}
+            - {name: OTEL_LOGS_ENABLED, value: "true"}
+            - {name: OTEL_EXPORTER_OTLP_ENDPOINT, value: "http://otel-collector.observability.svc.cluster.local:4318"}
+            - {name: REDIS_URL, value: "<redis_url>"}
+            - {name: OIDC_ISSUER_URI, value: "https://sso.example.com/realms/treasury"}
+            - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            - {name: SPRING_KAFKA_PROPERTIES_SASL_MECHANISM, value: AWS_MSK_IAM}
+            - {name: SPRING_KAFKA_PROPERTIES_SASL_JAAS_CONFIG, value: software.amazon.msk.auth.iam.IAMLoginModule required;}
+            - {name: SPRING_KAFKA_PROPERTIES_SASL_CLIENT_CALLBACK_HANDLER_CLASS, value: software.amazon.msk.auth.iam.IAMClientCallbackHandler}
+            - {name: JDBC_DATABASE_URL, value: "jdbc:postgresql://<db_endpoint>:5432/treasury?sslmode=require"}
+            - {name: DATABASE_USER, value: "treasury"}
+            - {name: DATABASE_POOL_SIZE, value: "20"}
+            - {name: OIDC_TOKEN_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/token"}
+            - {name: RISK_SERVICE_URL, value: http://treasury-sentinel-risk-service:8000}
+            - {name: RISK_SERVICE_CLIENT_REGISTRATION, value: risk-service}
+            - {name: FEEDS_ENABLED, value: "true"}
+            - {name: RAIL_URL, value: "https://rail.example.com"}
+            # The same name after a restart, so that a pod continues its own commands to the rail.
+            - name: SAGA_EXECUTOR_ID
+              valueFrom: {fieldRef: {fieldPath: metadata.name}}
+            - {name: AUDIT_ARCHIVE_ENABLED, value: "true"}
+            - {name: AUDIT_STORAGE, value: "s3"}
+            - {name: AUDIT_BUCKET, value: "<audit_bucket>"}
+            - {name: AUDIT_S3_ENDPOINT, value: ""}
+            - {name: AUDIT_S3_REGION, value: "eu-west-1"}
+            - {name: AUDIT_S3_PATH_STYLE, value: "false"}
+            - {name: AUDIT_KEEP_FOR, value: "P2555D"}
+            - name: DATABASE_PASSWORD
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: DATABASE_PASSWORD}}
+            - name: SERVICE_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: SERVICE_CLIENT_SECRET}}
+            - name: RAIL_SIGNING_SECRET
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: RAIL_SIGNING_SECRET}}
+            - name: ACCOUNT_KEY_SECRET
+              valueFrom: {secretKeyRef: {name: treasury-sentinel-secrets, key: ACCOUNT_KEY_SECRET}}
+          startupProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 5
+            failureThreshold: 60
+          livenessProbe:
+            httpGet: {path: /actuator/health/liveness, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 3
+          readinessProbe:
+            httpGet: {path: /actuator/health/readiness, port: http}
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            limits:
+              cpu: "2"
+              memory: 1Gi
+            requests:
+              cpu: 250m
+              memory: 640Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+          volumeMounts:
+            - {name: tmp, mountPath: /tmp}
+      volumes:
+        # The root file system is read-only.
+        - {name: tmp, emptyDir: {sizeLimit: 512Mi}}
+
+---
+# Source: treasury-sentinel/templates/services.yaml
+# Makes the Kafka topics that are missing.
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: treasury-sentinel-topics-0-2-0
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  backoffLimit: 10
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: treasury-sentinel
+        app.kubernetes.io/instance: treasury-sentinel
+        app.kubernetes.io/component: topics
+        app.kubernetes.io/version: "0.2.0"
+        app.kubernetes.io/managed-by: Helm
+        helm.sh/chart: treasury-sentinel-0.2.0
+    spec:
+      restartPolicy: OnFailure
+      serviceAccountName: treasury-models
+      automountServiceAccountToken: false
+      # Variables like REDIS_PORT for every Service would only confuse the programs.
+      enableServiceLinks: false
+      securityContext:
+        fsGroup: 10001
+        runAsGroup: 10001
+        runAsNonRoot: true
+        runAsUser: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: topics
+          image: "<registry_url>/treasury-risk:0.2.0"
+          imagePullPolicy: IfNotPresent
+          command: ["python", "-m", "app.topics"]
+          env:
+            - {name: KAFKA_BOOTSTRAP_SERVERS, value: "<kafka_bootstrap_servers>"}
+            - {name: KAFKA_SECURITY_PROTOCOL, value: "SASL_SSL"}
+            
+            - {name: KAFKA_SASL_MECHANISM, value: "AWS_MSK_IAM"}
+            - {name: AWS_REGION, value: "eu-west-1"}
+            - {name: KAFKA_TOPIC_COPIES, value: "3"}
+          resources:
+            requests: {cpu: 50m, memory: 64Mi}
+            limits: {memory: 256Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+              - ALL
+            readOnlyRootFilesystem: true
+
+---
+# Source: treasury-sentinel/templates/access.yaml
+apiVersion: external-secrets.io/v1
+kind: ClusterSecretStore
+metadata:
+  name: aws-secrets-manager
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  provider:
+    aws:
+      region: eu-west-1
+      service: SecretsManager
+
+---
+# Source: treasury-sentinel/templates/access.yaml
+apiVersion: external-secrets.io/v1
+kind: ExternalSecret
+metadata:
+  name: treasury-sentinel-secrets
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  refreshInterval: 1h
+  secretStoreRef: {kind: ClusterSecretStore, name: aws-secrets-manager}
+  target: {name: treasury-sentinel-secrets}
+  data:
+    - {secretKey: ACCOUNT_KEY_SECRET, remoteRef: {key: "treasury/dev/account-key-secret"}}
+    - {secretKey: DATABASE_PASSWORD, remoteRef: {key: "treasury/dev/database-password"}}
+    - {secretKey: RAIL_SIGNING_SECRET, remoteRef: {key: "treasury/dev/rail-signing-secret"}}
+    - {secretKey: SERVICE_CLIENT_SECRET, remoteRef: {key: "treasury/dev/service-client-secret"}}
+    - {secretKey: SNOWFLAKE_PASSWORD, remoteRef: {key: "treasury/dev/snowflake-password"}}
+
+---
+# Source: treasury-sentinel/templates/network.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: treasury-sentinel
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  gatewayClassName: aws-alb
+  listeners:
+    - name: https
+      hostname: "treasury.example.com"
+      port: 443
+      protocol: HTTPS
+      tls: {mode: Terminate, certificateRefs: [{kind: Secret, name: treasury-tls}]}
+
+---
+# Source: treasury-sentinel/templates/network.yaml
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: treasury-sentinel
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  hostnames: ["treasury.example.com"]
+  parentRefs: [{name: treasury-sentinel}]
+  rules:
+    - matches: [{path: {type: PathPrefix, value: /}}]
+      backendRefs: [{name: treasury-sentinel-gateway, port: 8080}]
+      timeouts: {request: 60s}
+
+---
+# Source: treasury-sentinel/templates/network.yaml
+# For the Prometheus Operator: the same rules as in Docker Compose.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: treasury-sentinel
+  labels:
+    app.kubernetes.io/name: treasury-sentinel
+    app.kubernetes.io/instance: treasury-sentinel
+    app.kubernetes.io/version: "0.2.0"
+    app.kubernetes.io/managed-by: Helm
+    helm.sh/chart: treasury-sentinel-0.2.0
+spec:
+  # Author: Animesh Kumar Dubey
+  # Critical alerts are mailed at once, warnings are grouped (infra/observability/alertmanager.yml).
+  # A breaker tries again every few seconds, so "open in the last minute" keeps its alert from flickering.
+  # absent() can only watch a name it is given, so a new service needs its own line in ServiceDown. The alert
+  # is itself a series with the job's name, so ALERTS is left out, or it would end the alert at once.
+  groups:
+    - name: treasury-payments
+      rules:
+        - alert: ScoringBreakerOpen
+          expr: max(max_over_time(resilience4j_circuitbreaker_state{name="scoring", state="open"}[1m])) == 1
+          labels: {severity: critical}
+          annotations:
+            summary: "The risk model does not answer, so every payment is held for people"
+            action: "Nothing passes without a score. Check the risk service, and tell the risk officers to expect a longer queue."
+        - alert: PaymentsWaiting
+          expr: max(treasury_payments_waiting) > 0
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $value }} payments have waited for their screening for over 30 seconds"
+            action: "They wait at the rail and none is lost. Check the treasury API and the database."
+        - alert: RailUnknown
+          expr: max(treasury_cases_checking) > 0
+          for: 20s
+          labels: {severity: critical}
+          annotations:
+            summary: "The rail does not say what it did with {{ $value }} decided payments"
+            action: "The service keeps asking and sends nothing twice. Call the rail when this lasts."
+        - alert: RailBreakerOpen
+          expr: max(max_over_time(resilience4j_circuitbreaker_state{name="rail", state="open"}[1m])) == 1
+          labels: {severity: warning}
+          annotations:
+            summary: "Commands to the payment rail are paused"
+            action: "Decisions are kept and carried out once the rail answers."
+        - alert: DecisionsRunningOut
+          expr: max(treasury_cases_due_soon) > 0
+          for: 1m
+          labels: {severity: warning}
+          annotations:
+            summary: "{{ $value }} held payments will be rejected within 4 hours"
+            action: "They need a proposal and a second person before then."
+        - alert: AuditTrailBroken
+          expr: max(treasury_audit_broken) > 0
+          labels: {severity: critical}
+          annotations:
+            summary: "The audit trail of {{ $value }} companies does not fit together"
+            action: "Somebody changed or removed an entry in the database. Compare it with the locked files."
+        - alert: AuditNotArchived
+          expr: max(treasury_audit_unarchived_seconds) > 1800
+          labels: {severity: warning}
+          annotations:
+            summary: "Audit entries have waited {{ $value | humanizeDuration }} for their locked file"
+            action: "They are safe in the database. Check the object storage and the permission to write with a lock."
+    - name: treasury-services
+      rules:
+        - alert: ServiceDown
+          expr: >-
+            absent({job="treasury-gateway", __name__!~"ALERTS.*"})
+            or absent({job="treasury-api", __name__!~"ALERTS.*"})
+            or absent({job="treasury-risk", __name__!~"ALERTS.*"})
+            or absent({job="treasury-stream", __name__!~"ALERTS.*"})
+            or absent({job="treasury-investigations", __name__!~"ALERTS.*"})
+            or absent({job="treasury-analytics", __name__!~"ALERTS.*"})
+            or absent({job="treasury-monitor", __name__!~"ALERTS.*"})
+            or absent({job="treasury-trainer", __name__!~"ALERTS.*"})
+          for: 30s
+          labels: {severity: critical}
+          annotations:
+            summary: "{{ $labels.job }} has stopped sending metrics"
+            action: "Held payments and started commands continue after a restart. Check the pod and its last log lines."
+        - alert: WorkerStuck
+          expr: max by (of) (treasury_worker_idle_seconds{of!="monitor"}) > 120
+          labels: {severity: warning}
+          annotations:
+            summary: "The worker {{ $labels.of }} has not finished a round for {{ $value | humanizeDuration }}"
+            action: "Its messages wait in Kafka. Its log says what it waits for."
+        - alert: OutboxNotDraining
+          expr: max(treasury_outbox_oldest_seconds) > 60
+          labels: {severity: warning}
+          annotations:
+            summary: "The oldest event has waited {{ $value | humanizeDuration }} for Kafka"
+            action: "Decisions go on and nothing is lost. Check Kafka."
+        - alert: MessagesUnusable
+          expr: >-
+            sum(increase(treasury_dead_letters_total[10m])) > 0
+            or sum(increase(treasury_worker_messages_total{result="dead"}[10m])) > 0
+          labels: {severity: warning}
+          annotations:
+            summary: "Messages arrived that no service can use"
+            action: "They are in the topic treasury.dead-letter. Tell the system that sent them."
+        - alert: RateLimitsOff
+          expr: min(gateway_rate_limiter_up) == 0
+          for: 15s
+          labels: {severity: warning}
+          annotations:
+            summary: "The gateway cannot reach Redis, so rate limits are off"
+            action: "Requests still pass. Check Redis."
+        - alert: SlowApi
+          expr: >-
+            histogram_quantile(0.95, sum by (le) (rate(
+            http_server_requests_milliseconds_bucket{job="treasury-gateway"}[5m]))) > 1500
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "One in twenty requests takes longer than {{ $value | humanize }} ms"
+            action: "Compare the services on the dashboard, then open a slow trace."
+    - name: treasury-models
+      rules:
+        - alert: ForecastBreakerOpen
+          expr: max(max_over_time(resilience4j_circuitbreaker_state{name="forecast", state="open"}[1m])) == 1
+          labels: {severity: warning}
+          annotations:
+            summary: "No new liquidity forecasts"
+            action: "People see the last good one with its age. Check the risk service."
+        - alert: MarketDataOld
+          expr: max(treasury_market_age_seconds) > 3600
+          for: 5m
+          labels: {severity: warning}
+          annotations:
+            summary: "The newest exchange rate is {{ $value | humanizeDuration }} old"
+            action: "Amounts in euros use the last rate. Check the market feed."
+        - alert: ModelDrift
+          expr: max(treasury_model_drift) > 0.25
+          for: 1m
+          labels: {severity: warning}
+          annotations:
+            summary: "Payments differ from what the risk model was trained on"
+            action: "A new training was asked for. A model approver decides about its result on the Models page."
+        - alert: AnalyticsBreakerOpen
+          expr: max(max_over_time(treasury_breaker_open{of="warehouse"}[1m])) == 1
+          labels: {severity: warning}
+          annotations:
+            summary: "The analytics store does not answer"
+            action: "Reports are not available. Screening and decisions do not need it."

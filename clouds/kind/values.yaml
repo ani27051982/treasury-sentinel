@@ -1,0 +1,24 @@
+# Author: Animesh Kumar Dubey
+# The whole platform in a kind cluster, with images built here and made-up neighbours. Every secret
+# below is for this only.
+images: {tag: ci, pullPolicy: Never}
+demo: {enabled: true}
+secrets:
+  create: true
+  values:
+    DATABASE_PASSWORD: ci-only                 # neighbours.yaml
+    SERVICE_CLIENT_SECRET: local-service-secret # infra/keycloak/treasury-realm.json
+    RAIL_SIGNING_SECRET: ci-only-rail-secret
+    ACCOUNT_KEY_SECRET: ci-only-account-secret
+    SNOWFLAKE_PASSWORD: ci-only
+    AWS_ACCESS_KEY_ID: local-audit             # infra/archive/s3.json
+    AWS_SECRET_ACCESS_KEY: local-audit-secret
+config:
+  oidc: {internalUri: http://keycloak:8080/realms/treasury}
+  audit: {endpoint: http://archive:8333, pathStyle: true, keepFor: P1D, keysFromSecret: true}
+components:
+  gateway: {resources: {requests: {cpu: 50m, memory: 256Mi}}}
+  # Two pods, to see that they share the work.
+  treasury-api: {replicas: 2, resources: {requests: {cpu: 50m, memory: 384Mi}}}
+  # Its image holds PyTorch and is too large for this. The end-to-end check trains with it.
+  trainer: {replicas: 0}

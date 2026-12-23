@@ -1,0 +1,73 @@
+# Author: Animesh Kumar Dubey
+# Azure Kubernetes Service, made by clouds/azure/terraform. Replace every <placeholder> with that
+# `terraform output`. Needs in the cluster: Application Gateway for Containers (ALB controller),
+# External Secrets Operator, cert-manager, a Keycloak and an OpenTelemetry Collector.
+images: {registry: <registry_url>}
+
+config:
+  database: {host: <db_endpoint>, sslMode: require}
+  redis: {fromSecret: true}
+  kafka:                               # Event Hubs
+    bootstrapServers: <kafka_bootstrap_servers>
+    securityProtocol: SASL_SSL
+    mechanism: PLAIN
+  oidc:
+    issuerUri: https://sso.example.com/realms/treasury
+    internalUri: http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury
+    publicUrl: https://sso.example.com
+  # The storage account locks every new file by itself (audit_keep_days in Terraform).
+  audit: {storage: azure, bucket: audit, endpoint: <audit_endpoint>}
+  snowflake: {account: <account>, user: TREASURY_LOADER, warehouse: TREASURY_WH}
+  railUrl: https://rail.example.com
+  otelEndpoint: http://otel-collector.observability.svc.cluster.local:4318
+
+serviceAccounts:
+  api:
+    annotations: {azure.workload.identity/client-id: <workload_identity_client_ids.treasury-api>}
+    podLabels: {azure.workload.identity/use: "true"}
+  models:
+    annotations: {azure.workload.identity/client-id: <workload_identity_client_ids.treasury-models>}
+    podLabels: {azure.workload.identity/use: "true"}
+
+externalSecrets:
+  enabled: true
+  store: azure-key-vault
+  provider:
+    azurekv:
+      authType: WorkloadIdentity
+      vaultUrl: <key_vault_uri>
+      serviceAccountRef: {name: external-secrets, namespace: external-secrets}
+  names:
+    DATABASE_PASSWORD: database-password
+    SERVICE_CLIENT_SECRET: service-client-secret
+    ACCOUNT_KEY_SECRET: account-key-secret
+    RAIL_SIGNING_SECRET: rail-signing-secret
+    SNOWFLAKE_PASSWORD: snowflake-password
+    REDIS_URL: redis-url
+    KAFKA_SASL_USERNAME: kafka-sasl-username
+    KAFKA_SASL_PASSWORD: kafka-sasl-password
+    KAFKA_SASL_JAAS_CONFIG: kafka-sasl-jaas-config
+
+components:
+  gateway:
+    autoscaling: {min: 2, max: 6}
+  treasury-api:
+    replicas: 2
+  console:
+    replicas: 2
+  risk-service:
+    autoscaling: {min: 2, max: 6}
+  stream-processor: {replicas: 2}
+  investigator: {replicas: 2}
+
+publicRoute:
+  enabled: true
+  gatewayClassName: azure-alb-external
+  annotations:
+    alb.networking.azure.io/alb-name: treasury-alb
+    alb.networking.azure.io/alb-namespace: alb-infra
+
+monitoring: {enabled: true}
+networkPolicy:
+  ingressFrom:
+    - ipBlock: {cidr: 10.50.18.0/24}  # the subnet of Application Gateway for Containers

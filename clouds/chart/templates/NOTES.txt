@@ -1,0 +1,14 @@
+{{/* Author: Animesh Kumar Dubey */}}
+Treasury Sentinel {{ .Chart.AppVersion }} is installed as "{{ .Release.Name }}" in "{{ .Release.Namespace }}".
+
+The pods read the Secret "{{ include "treasury.secret" . }}".
+{{- if .Values.secrets.create }} Its values are in the Helm release, so use this only on your own machine.{{ end }}
+{{- if .Values.demo.enabled }}
+The payment rail, the feeds and Snowflake are made up. No real money moves.
+{{- end }}
+{{ if .Values.publicRoute.enabled }}
+Open {{ ternary "https" "http" (ne .Values.publicRoute.tlsSecret "") }}://{{ .Values.publicRoute.host }}
+{{- else }}
+  kubectl -n {{ .Release.Namespace }} port-forward svc/{{ include "treasury.name" . }}-gateway 3000:8080
+  open http://localhost:3000
+{{- end }}

@@ -13,6 +13,7 @@ from types import SimpleNamespace
 
 import httpx
 import pytest
+from confluent_kafka import KafkaException
 from confluent_kafka.admin import AdminClient, NewTopic
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -24,7 +25,7 @@ from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanE
 from opentelemetry.util._once import Once
 from testcontainers.kafka import RedpandaContainer
 
-from app import kafka, telemetry, worker
+from app import kafka, telemetry, topics, worker
 from app.resilience import Guard, Unavailable
 from tests.conftest import event
 
@@ -35,12 +36,22 @@ def broker():
         yield box.get_bootstrap_server()
 
 
+def test_the_topics_are_made_once(broker, monkeypatch):
+    monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", broker)
+    assert len(topics.main()) == len(topics.TOPICS)
+    assert topics.main() == []
+    found = AdminClient({"bootstrap.servers": broker}).list_topics(timeout=10).topics
+    assert len(found["treasury.cases"].partitions) == topics.PARTITIONS
+    monkeypatch.setattr(topics, "TOPICS", ("more-copies-than-brokers",))
+    monkeypatch.setenv("KAFKA_TOPIC_COPIES", "3")
+    with pytest.raises(KafkaException):
+        topics.main()
+
+
 def test_a_worker_with_a_real_broker(broker, monkeypatch):
     monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", broker)
     admin = AdminClient({"bootstrap.servers": broker})
-    topics = admin.create_topics([NewTopic("in", 1, 1), NewTopic(worker.DEAD_LETTER, 1, 1)])
-    for made in topics.values():
-        made.result(30)
+    admin.create_topics([NewTopic("in", 1, 1)])["in"].result(30)
     producer = kafka.producer()
     for number in range(5):
         kafka.send_and_wait(producer, "in", json.dumps(event("x", {}, number)).encode(), b"k")

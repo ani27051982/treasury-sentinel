@@ -148,8 +148,10 @@ treasury:
     keep-sent-for: P7D
   audit:
     archive-enabled: ${AUDIT_ARCHIVE_ENABLED:false}
+    # s3 (also anything that speaks its protocol), gcs or azure.
+    storage: ${AUDIT_STORAGE:s3}
     bucket: ${AUDIT_BUCKET:treasury-audit}
-    # Empty uses Amazon S3. The access key comes from the usual AWS variables or the pod's identity.
+    # Empty uses Amazon S3. For Google Cloud https://storage.googleapis.com, for Azure the account's address. The access key comes from the usual AWS variables or the pod's identity.
     endpoint: ${AUDIT_S3_ENDPOINT:}
     region: ${AUDIT_S3_REGION:eu-central-1}
     path-style: ${AUDIT_S3_PATH_STYLE:false}

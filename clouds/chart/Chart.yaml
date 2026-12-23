@@ -1,0 +1,9 @@
+# Author: Animesh Kumar Dubey
+apiVersion: v2
+name: treasury-sentinel
+description: Screens payments, holds the risky ones for two people, and forecasts liquidity.
+type: application
+version: 0.2.0
+appVersion: "0.2.0"
+maintainers:
+  - name: Animesh Kumar Dubey

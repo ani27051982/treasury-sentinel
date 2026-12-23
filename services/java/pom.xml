@@ -46,6 +46,17 @@
     <!-- Audit files go to object storage that refuses to change or delete them. -->
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>s3</artifactId><exclusions><exclusion><groupId>software.amazon.awssdk</groupId><artifactId>netty-nio-client</artifactId></exclusion><exclusion><groupId>software.amazon.awssdk</groupId><artifactId>apache-client</artifactId></exclusion></exclusions></dependency>
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>url-connection-client</artifactId></dependency>
+    <!-- Kafka sign-in for managed brokers: Amazon MSK IAM and Google Cloud Managed Kafka (OAUTHBEARER).
+         Only loaded when the SASL settings in the cloud Helm values name them. -->
+    <dependency><groupId>software.amazon.msk</groupId><artifactId>aws-msk-iam-auth</artifactId><version>2.4.1</version><scope>runtime</scope></dependency>
+    <dependency><groupId>com.google.cloud.hosted.kafka</groupId><artifactId>managed-kafka-auth-login-handler</artifactId><version>1.0.7</version><scope>runtime</scope>
+      <!-- Only the Kafka login handler is used: the Schema Registry client is not needed, and Spring Boot
+           already manages kafka-clients. -->
+      <exclusions>
+        <exclusion><groupId>io.confluent</groupId><artifactId>*</artifactId></exclusion>
+        <exclusion><groupId>org.apache.kafka</groupId><artifactId>kafka-clients</artifactId></exclusion>
+      </exclusions>
+    </dependency>
     <!-- Lets a pod on Kubernetes use its own cloud identity instead of a key. -->
     <dependency><groupId>software.amazon.awssdk</groupId><artifactId>sts</artifactId></dependency>
     <!-- The rail command saga: each finished step is saved in PostgreSQL, so a restart carries on from there. -->

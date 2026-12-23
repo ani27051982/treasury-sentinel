@@ -1,0 +1,136 @@
+# Author: Animesh Kumar Dubey
+# Default values. This file never holds real secrets. PostgreSQL with pgvector, Redis, Kafka, object
+# storage, Snowflake, the OIDC provider (Keycloak) and the OpenTelemetry Collector are outside this
+# chart: point the addresses at them.
+fullnameOverride: ""
+imagePullSecrets: []
+
+# One Kubernetes Secret with these keys:
+#   DATABASE_PASSWORD      - PostgreSQL. It becomes part of an address, so store it URL-encoded.
+#   SERVICE_CLIENT_SECRET  - the API's own account in Keycloak (client treasury-api)
+#   RAIL_SIGNING_SECRET    - signs commands to the payment rail
+#   ACCOUNT_KEY_SECRET     - turns account numbers into names that lead back to nobody
+#   SNOWFLAKE_PASSWORD
+#   and only where the values below say so: REDIS_URL, PINECONE_API_KEY, KAFKA_SASL_USERNAME,
+#   KAFKA_SASL_PASSWORD, KAFKA_SASL_JAAS_CONFIG, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY
+secrets:
+  existingSecret: ""      # empty: "<release>-secrets"
+  create: false           # makes the Secret from the values below. Only for a cluster on your own machine.
+  values: {}
+
+config:
+  database: {host: postgres, port: 5432, name: treasury, user: treasury, sslMode: prefer, poolSize: 20}
+  redis:
+    url: redis://redis:6379/0
+    fromSecret: false     # the whole address, when it holds a password
+  kafka:
+    bootstrapServers: kafka:9092
+    securityProtocol: PLAINTEXT      # or SASL_SSL
+    mechanism: PLAIN                 # or AWS_MSK_IAM, GCP_IAM, or PLAIN with the user in the Secret
+    topicCopies: 1                   # 3 on a cluster of brokers
+  oidc:
+    issuerUri: http://localhost:8083/realms/treasury   # must equal the "iss" of the tokens
+    internalUri: ""                  # the same realm from inside the cluster, when that differs
+    publicUrl: http://localhost:8083 # where browsers sign in
+  audit:
+    enabled: true
+    storage: s3                      # s3, gcs or azure
+    bucket: treasury-audit
+    endpoint: ""                     # empty for Amazon S3
+    region: eu-central-1
+    pathStyle: false
+    keepFor: P2555D
+    keysFromSecret: false            # false: the pod's own cloud identity
+  vectorStore: {kind: pgvector, pineconeIndex: ""}     # or pinecone
+  snowflake: {account: "", user: "", database: TREASURY, warehouse: "", host: "", port: "", protocol: ""}
+  railUrl: ""                        # the connector of your payment rail
+  otelEndpoint: ""                   # e.g. http://otel-collector:4318. Empty: no traces, metrics or logs.
+
+podSecurityContext: &pod
+  runAsNonRoot: true
+  runAsUser: 10001
+  runAsGroup: 10001
+  fsGroup: 10001
+  seccompProfile: {type: RuntimeDefault}
+containerSecurityContext:
+  allowPrivilegeEscalation: false
+  readOnlyRootFilesystem: true
+  capabilities: {drop: ["ALL"]}
+
+# <registry>/<name>:<tag>, the same tag for all of them. Empty tag: the version of the chart.
+images: {registry: "", tag: "", pullPolicy: IfNotPresent}
+
+# Two accounts, because only the API may write audit files. The clouds bind their identities to them.
+serviceAccounts:
+  api: {name: treasury-api, annotations: {}, podLabels: {}}
+  models: {name: treasury-models, annotations: {}, podLabels: {}}
+
+limits:
+  events: {rate: 100, burst: 200}    # a second, for each company
+  user: {rate: 20, burst: 40}
+  address: {rate: 500, burst: 1000}
+trustedProxies: 1                    # how many proxies in front of the gateway add to X-Forwarded-For
+
+# replicas, resources, autoscaling {min, max, cpu}, extraEnv, nodeSelector, tolerations.
+components:
+  gateway:
+    replicas: 1
+    resources:
+      requests: {cpu: 200m, memory: 384Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  treasury-api:
+    replicas: 1
+    resources:
+      requests: {cpu: 250m, memory: 640Mi}
+      limits: {cpu: "2", memory: 1Gi}
+  console:
+    replicas: 1
+    resources:
+      requests: {cpu: 20m, memory: 32Mi}
+      limits: {cpu: 250m, memory: 128Mi}
+  risk-service:
+    replicas: 1
+    resources: &models
+      requests: {cpu: 100m, memory: 256Mi}
+      limits: {cpu: "1", memory: 768Mi}
+  # More pods than partitions (3) add nothing.
+  stream-processor: {replicas: 1, resources: *models}
+  investigator: {replicas: 1, resources: *models}
+  analytics-loader: {replicas: 1, resources: *models}
+  model-monitor: {replicas: 1, resources: *models}
+  # Holds PyTorch, and works only while somebody asked for a training.
+  trainer:
+    replicas: 1
+    resources:
+      requests: {cpu: 100m, memory: 1Gi}
+      limits: {cpu: "4", memory: 4Gi}
+
+# A made-up payment rail, feeds and Snowflake, to try the platform. Never beside a real rail.
+demo: {enabled: false}
+
+# A Gateway and an HTTPRoute (Kubernetes Gateway API) that lead to the API gateway.
+publicRoute:
+  enabled: false
+  host: treasury.example.com
+  gatewayClassName: ""
+  annotations: {}
+  addresses: []
+  tlsSecret: treasury-tls            # empty: plain HTTP
+
+# Alert rules for the Prometheus Operator. Its Prometheus must read the collector's metrics.
+monitoring: {enabled: false, labels: {}}
+
+networkPolicy:
+  enabled: true
+  # Who may reach the API gateway, such as the namespace of the load balancer's proxy.
+  ingressFrom:
+    - namespaceSelector:
+        matchLabels: {kubernetes.io/metadata.name: envoy-gateway-system}
+
+# Fills the Secret from the cloud's secret store, through the External Secrets Operator.
+externalSecrets:
+  enabled: false
+  store: ""
+  provider: {}                       # spec.provider of the store
+  prefix: ""                         # in front of each name below, e.g. treasury/dev/
+  names: {}                          # key in the Secret: name in the store

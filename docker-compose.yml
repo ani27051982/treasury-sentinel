@@ -96,14 +96,14 @@ services:
       timeout: 5s
       retries: 12
 
-  # Makes the topics once, with three partitions so that workers can share the work.
   topics:
-    image: redpandadata/redpanda:v24.3.8
-    entrypoint: ["/bin/bash", "-c"]
-    command:
-      - >-
-        for topic in feed.payments feed.balances feed.market payments positions screenings cases recommendations dead-letter;
-        do rpk topic create "treasury.$$topic" -p 3 -X brokers=kafka:9092 | grep -E "OK|ALREADY_EXISTS" || exit 1; done
+    <<: *python
+    command: ["python", "-m", "app.topics"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+    restart: "no"
+    healthcheck:
+      disable: true
     depends_on:
       kafka:
         condition: service_healthy

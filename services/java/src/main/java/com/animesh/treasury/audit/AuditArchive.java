@@ -4,7 +4,6 @@ package com.animesh.treasury.audit;
 import com.animesh.treasury.audit.AuditTrail.Entry;
 import com.animesh.treasury.config.TreasuryProperties;
 import com.animesh.treasury.outbox.Outbox;
-import java.net.URI;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.List;
@@ -14,12 +13,6 @@ import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Component;
-import software.amazon.awssdk.core.sync.RequestBody;
-import software.amazon.awssdk.http.urlconnection.UrlConnectionHttpClient;
-import software.amazon.awssdk.regions.Region;
-import software.amazon.awssdk.services.s3.S3Client;
-import software.amazon.awssdk.services.s3.S3ClientBuilder;
-import software.amazon.awssdk.services.s3.model.ObjectLockMode;
 import tools.jackson.databind.ObjectMapper;
 
 /**
@@ -35,7 +28,7 @@ public class AuditArchive implements AutoCloseable {
     private final ObjectMapper json;
     private final TreasuryProperties.Audit settings;
     private final Clock clock;
-    private final S3Client storage;
+    private final AuditStorage storage;
 
     public record Archived(String tenant, long fromSeq, long toSeq, String objectKey, String sha256, Instant archivedAt) {
     }
@@ -47,16 +40,7 @@ public class AuditArchive implements AutoCloseable {
         this.json = json;
         this.settings = properties.audit();
         this.clock = clock;
-        this.storage = settings.archiveEnabled() ? client(settings) : null;
-    }
-
-    private static S3Client client(TreasuryProperties.Audit settings) {
-        S3ClientBuilder builder = S3Client.builder().region(Region.of(settings.region()))
-                .httpClientBuilder(UrlConnectionHttpClient.builder()).forcePathStyle(settings.pathStyle());
-        if (!settings.endpoint().isBlank()) {
-            builder.endpointOverride(URI.create(settings.endpoint()));
-        }
-        return builder.build();
+        this.storage = settings.archiveEnabled() ? AuditStorage.of(settings, System.getenv()) : null;
     }
 
     /** Writes everything that is not archived yet. Returns the number of entries. */
@@ -93,9 +77,7 @@ public class AuditArchive implements AutoCloseable {
         String body = entries.stream().map(json::writeValueAsString).collect(Collectors.joining("\n", "", "\n"));
         String key = "audit/%s/%012d-%012d.ndjson".formatted(tenant, entries.getFirst().seq(), entries.getLast().seq());
         Instant now = clock.instant();
-        storage.putObject(put -> put.bucket(settings.bucket()).key(key).contentType("application/x-ndjson")
-                .objectLockMode(ObjectLockMode.COMPLIANCE).objectLockRetainUntilDate(now.plus(settings.keepFor())),
-                RequestBody.fromString(body));
+        storage.put(key, body, now.plus(settings.keepFor()));
         sql.sql("INSERT INTO audit_archive (tenant, from_seq, to_seq, object_key, sha256, archived_at) "
                 + "VALUES (?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING")
                 .params(tenant, entries.getFirst().seq(), entries.getLast().seq(), key, AuditTrail.sha256(body),

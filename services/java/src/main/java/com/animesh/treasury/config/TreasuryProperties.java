@@ -38,7 +38,8 @@ public record TreasuryProperties(Intake intake, Screening screening, Intelligenc
     }
 
     /** @param endpoint object storage other than Amazon S3; empty uses S3 itself */
-    public record Audit(boolean archiveEnabled, String bucket, String endpoint, String region, boolean pathStyle,
-            Duration keepFor) {
+    public record Audit(boolean archiveEnabled, Storage storage, String bucket, String endpoint, String region,
+            boolean pathStyle, Duration keepFor) {
+        public enum Storage { S3, GCS, AZURE }
     }
 }

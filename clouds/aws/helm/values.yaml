@@ -1,0 +1,57 @@
+# Author: Animesh Kumar Dubey
+# Amazon EKS, made by clouds/aws/terraform. Replace every <placeholder> with that `terraform output`.
+# Needs in the cluster: AWS Load Balancer Controller, External Secrets Operator, a Keycloak and an
+# OpenTelemetry Collector. The pods get their AWS rights through EKS Pod Identity, by the names of
+# their service accounts, so there are no keys anywhere.
+images: {registry: <registry_url>}
+
+config:
+  database: {host: <db_endpoint>, sslMode: require}
+  redis: {url: <redis_url>}
+  kafka:
+    bootstrapServers: <kafka_bootstrap_servers>
+    securityProtocol: SASL_SSL
+    mechanism: AWS_MSK_IAM
+    topicCopies: 3
+  oidc:
+    issuerUri: https://sso.example.com/realms/treasury
+    internalUri: http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury
+    publicUrl: https://sso.example.com
+  audit: {storage: s3, bucket: <audit_bucket>, region: eu-west-1}
+  snowflake: {account: <account>, user: TREASURY_LOADER, warehouse: TREASURY_WH}
+  railUrl: https://rail.example.com
+  otelEndpoint: http://otel-collector.observability.svc.cluster.local:4318
+
+externalSecrets:
+  enabled: true
+  store: aws-secrets-manager
+  # The controller has a Pod Identity role, so there is no auth block.
+  provider: {aws: {service: SecretsManager, region: eu-west-1}}
+  prefix: treasury/dev/
+  names:
+    DATABASE_PASSWORD: database-password
+    SERVICE_CLIENT_SECRET: service-client-secret
+    ACCOUNT_KEY_SECRET: account-key-secret
+    RAIL_SIGNING_SECRET: rail-signing-secret
+    SNOWFLAKE_PASSWORD: snowflake-password
+
+components:
+  gateway:
+    autoscaling: {min: 2, max: 6}
+  treasury-api:
+    replicas: 2
+  console:
+    replicas: 2
+  risk-service:
+    autoscaling: {min: 2, max: 6}
+  stream-processor: {replicas: 2}
+  investigator: {replicas: 2}
+
+publicRoute:
+  enabled: true
+  gatewayClassName: aws-alb      # AWS Load Balancer Controller with Gateway API support
+
+monitoring: {enabled: true}
+networkPolicy:
+  ingressFrom:
+    - ipBlock: {cidr: 10.40.0.0/16}   # the load balancer talks to the pods from the VPC

@@ -207,12 +207,12 @@ def stamp() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
-def held_case(source: Person, officer: Person, key: str, eur: float = 900_000) -> str:
+def held_case(source: Person, officer: Person, key: str, eur: float = 900_000, quiet: bool = False) -> str:
     """Sends a payment that has to be held, and waits until its case is there."""
     taken = source.pay(key, eur)
     check(taken.status == 202, f"a payment was taken ({taken.status})", quiet=True)
     found = lambda: officer.get(f"/cases/{taken['id']}").status == 200  # noqa: E731
-    wait_for(found, f"{key} was held for people", 30, 0.5)
+    wait_for(found, f"{key} was held for people", 30, 0.5, quiet)
     return taken["id"]
 
 
@@ -258,12 +258,14 @@ def check(condition: Any, message: str, quiet: bool = False) -> None:
         print(f"ok: {message}", flush=True)
 
 
-def wait_for(look: Callable[[], Any], message: str, seconds: float = 90, every: float = 1.0) -> Any:
+def wait_for(
+    look: Callable[[], Any], message: str, seconds: float = 90, every: float = 1.0, quiet: bool = False
+) -> Any:
     """Ask again until there is a result, and stop everything when there is none in time."""
     until = time.monotonic() + seconds
     while not (found := look()):
         if time.monotonic() > until:
             check(False, f"{message} (waited {seconds:.0f} s)")
         time.sleep(every)
-    check(True, message)
+    check(True, message, quiet)
     return found
