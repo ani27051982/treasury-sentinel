@@ -66,7 +66,7 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus
+        include: health,info
   endpoint:
     health:
       probes:
@@ -98,7 +98,9 @@ management:
   otlp:
     metrics:
       export:
-        enabled: false
+        enabled: ${OTEL_ENABLED:false}
+        url: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/metrics
+        step: 15s
   logging:
     export:
       otlp:

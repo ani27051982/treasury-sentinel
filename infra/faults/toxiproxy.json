@@ -1,0 +1,5 @@
+[
+  {"name": "risk", "listen": "0.0.0.0:8000", "upstream": "risk-service:8000", "enabled": true},
+  {"name": "rail", "listen": "0.0.0.0:8091", "upstream": "rail:8091", "enabled": true},
+  {"name": "kafka", "listen": "0.0.0.0:9093", "upstream": "kafka:9093", "enabled": true}
+]

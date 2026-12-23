@@ -1,0 +1,9 @@
+{
+  "identities": [
+    {
+      "name": "treasury-api",
+      "credentials": [{"accessKey": "local-audit", "secretKey": "local-audit-secret"}],
+      "actions": ["Read:treasury-audit", "List:treasury-audit", "Write:treasury-audit"]
+    }
+  ]
+}

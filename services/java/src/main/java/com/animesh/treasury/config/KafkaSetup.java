@@ -1,6 +1,8 @@
 // Author: Animesh Kumar Dubey
 package com.animesh.treasury.config;
 
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.MeterRegistry;
 import org.apache.kafka.common.TopicPartition;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -20,10 +22,12 @@ public class KafkaSetup {
 
     /** Tries again for as long as it takes, unless the message itself is wrong. */
     @Bean
-    DefaultErrorHandler errorHandler(KafkaTemplate<String, String> kafka) {
+    DefaultErrorHandler errorHandler(KafkaTemplate<String, String> kafka, MeterRegistry meters) {
+        Counter unusable = Counter.builder("treasury.dead.letters").description("Messages that can never be used").register(meters);
         ExponentialBackOff wait = new ExponentialBackOff(500, 2);
         wait.setMaxInterval(30_000);
         DefaultErrorHandler handler = new DefaultErrorHandler(new DeadLetterPublishingRecoverer(kafka, (message, error) -> {
+            unusable.increment();
             LOG.warn("A message on {} cannot be used: {}", message.topic(), error.getMessage());
             return new TopicPartition(DEAD_LETTER, -1);
         }), wait);

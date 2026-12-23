@@ -1,0 +1,55 @@
+# Author: Animesh Kumar Dubey
+# Run in this folder: promtool test rules alerts_test.yml
+rule_files: [../../clouds/chart/files/alerts.yml]
+evaluation_interval: 10s
+tests:
+  - name: every service that falls silent is reported, once
+    interval: 15s
+    input_series:
+      - {series: 'x{job="treasury-gateway"}', values: '1x40'}
+      - {series: 'x{job="treasury-api"}', values: '1x8 _x32'}
+      - {series: 'x{job="treasury-risk"}', values: '1x40'}
+      - {series: 'x{job="treasury-stream"}', values: '1x40'}
+      - {series: 'x{job="treasury-investigations"}', values: '1x40'}
+      - {series: 'x{job="treasury-analytics"}', values: '1x40'}
+      - {series: 'x{job="treasury-monitor"}', values: '1x40'}
+      - {series: 'x{job="treasury-trainer"}', values: '1x40'}
+    alert_rule_test:
+      - {eval_time: 2m, alertname: ServiceDown, exp_alerts: []}
+      - eval_time: 9m
+        alertname: ServiceDown
+        exp_alerts:
+          - exp_labels: {severity: critical, job: treasury-api}
+            exp_annotations:
+              summary: treasury-api has stopped sending metrics
+              action: Held payments and started commands continue after a restart. Check the pod and its last log lines.
+  - name: a breaker that tries again for a moment does not end its alert
+    interval: 15s
+    input_series:
+      - {series: 'resilience4j_circuitbreaker_state{name="scoring", state="open"}', values: '0 0 1 0 1 0 1 0 0 0 0 0 0 0'}
+      - {series: 'resilience4j_circuitbreaker_state{name="rail", state="open"}', values: '0x14'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="ScoringBreakerOpen", alertstate="firing"})', eval_time: 75s, exp_samples: [{labels: '{}', value: 1}]}
+      - {expr: 'count(ALERTS{alertname="ScoringBreakerOpen"}) or vector(0)', eval_time: 3m, exp_samples: [{labels: '{}', value: 0}]}
+      - {expr: 'count(ALERTS{alertname="RailBreakerOpen"}) or vector(0)', eval_time: 2m, exp_samples: [{labels: '{}', value: 0}]}
+  - name: a rail that answers late is normal, one that stays silent is not
+    interval: 10s
+    input_series:
+      - {series: 'treasury_cases_checking', values: '0 1 0 0 0 0 1 1 1 1 1 1'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="RailUnknown", alertstate="firing"}) or vector(0)', eval_time: 30s, exp_samples: [{labels: '{}', value: 0}]}
+      - {expr: 'count(ALERTS{alertname="RailUnknown", alertstate="firing"})', eval_time: 100s, exp_samples: [{labels: '{}', value: 1}]}
+  - name: a worker that waits is reported by name, the monitor may rest
+    interval: 1m
+    input_series:
+      - {series: 'treasury_worker_idle_seconds{of="analytics"}', values: '1 60 130 190'}
+      - {series: 'treasury_worker_idle_seconds{of="monitor"}', values: '1 60 130 590'}
+    promql_expr_test:
+      - {expr: 'count by (of) (ALERTS{alertname="WorkerStuck", alertstate="firing"})', eval_time: 3m, exp_samples: [{labels: '{of="analytics"}', value: 1}]}
+  - name: the first unusable message is reported
+    interval: 1m
+    input_series:
+      - {series: 'treasury_dead_letters_total', values: '0 0 0 1x20'}
+    promql_expr_test:
+      - {expr: 'count(ALERTS{alertname="MessagesUnusable", alertstate="firing"})', eval_time: 4m, exp_samples: [{labels: '{}', value: 1}]}
+      - {expr: 'count(ALERTS{alertname="MessagesUnusable"}) or vector(0)', eval_time: 20m, exp_samples: [{labels: '{}', value: 0}]}

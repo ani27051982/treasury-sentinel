@@ -37,8 +37,7 @@ public class SecurityConfiguration {
                 .authorizeHttpRequests(paths -> paths
                         // An error page is not a sign-in problem: without this, a 500 reads as a 401.
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
-                        .requestMatchers("/actuator/health/**", "/actuator/health", "/actuator/info",
-                                "/actuator/prometheus").permitAll()
+                        .requestMatchers("/actuator/health/**", "/actuator/health", "/actuator/info").permitAll()
                         .requestMatchers("/api/v1/payment-events/**", "/api/v1/balance-events")
                                 .hasRole(PAYMENT_SOURCE)
                         .requestMatchers(HttpMethod.POST, "/api/v1/cases/*/proposals", "/api/v1/cases/*/investigations",

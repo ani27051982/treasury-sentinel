@@ -1,0 +1,14 @@
+# Author: Animesh Kumar Dubey
+# The trainer needs PyTorch (CPU), which is large, so it has an image of its own.
+FROM python:3.12-slim
+
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PIP_NO_CACHE_DIR=1
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY requirements.txt requirements-train.txt ./
+RUN pip install --no-cache-dir -r requirements-train.txt --extra-index-url https://download.pytorch.org/whl/cpu \
+    && useradd --create-home --uid 10001 appuser && pip uninstall -y pip
+COPY app ./app
+COPY models ./models
+USER 10001
+CMD ["python", "-m", "app.trainer"]

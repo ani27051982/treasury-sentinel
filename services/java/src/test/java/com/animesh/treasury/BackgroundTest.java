@@ -3,20 +3,20 @@ package com.animesh.treasury;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
-import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 
 import com.animesh.treasury.config.LogExport;
 import com.animesh.treasury.screening.ScreeningLoop;
 import com.sun.net.httpserver.HttpServer;
+import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import org.hamcrest.Matchers;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -29,11 +29,15 @@ import tools.jackson.databind.JsonNode;
 @TestPropertySource(properties = {"treasury.background=true", "treasury.every.relay=PT0.1S", "treasury.every.expiry=PT0.2S",
         "treasury.every.sweep=PT0.2S", "treasury.every.archive=PT0.2S", "treasury.every.forecast=PT0.2S",
         "treasury.every.forecast-delay=PT0.1S", "treasury.every.gauges=PT0.2S", "treasury.every.clean-up=PT0.2S",
-        "management.logging.export.otlp.enabled=true",
+        "management.logging.export.otlp.enabled=true", "management.otlp.metrics.export.enabled=true",
+        "management.otlp.metrics.export.step=1s",
         "management.opentelemetry.logging.export.schedule-delay=PT0.2S"})
 class BackgroundTest extends Platform {
     private static final List<String> LOGS = new CopyOnWriteArrayList<>();
+    private static final List<String> METRICS = new CopyOnWriteArrayList<>();
     private static final HttpServer COLLECTOR = collector();
+    @Autowired
+    private MeterRegistry meters;
     @Autowired
     private LogExport logs;
     @Autowired
@@ -42,11 +46,11 @@ class BackgroundTest extends Platform {
     private static HttpServer collector() {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
-            server.createContext("/v1/logs", exchange -> {
-                LOGS.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
+            Map.of("/v1/logs", LOGS, "/v1/metrics", METRICS).forEach((path, kept) -> server.createContext(path, exchange -> {
+                kept.add(new String(exchange.getRequestBody().readAllBytes(), StandardCharsets.UTF_8));
                 exchange.sendResponseHeaders(200, -1);
                 exchange.close();
-            });
+            }));
             server.start();
             return server;
         } catch (IOException error) {
@@ -58,6 +62,8 @@ class BackgroundTest extends Platform {
     static void own(DynamicPropertyRegistry registry) {
         database(registry, "background");
         registry.add("spring.kafka.consumer.group-id", () -> "background-test");
+        registry.add("management.otlp.metrics.export.url",
+                () -> "http://127.0.0.1:" + COLLECTOR.getAddress().getPort() + "/v1/metrics");
         registry.add("management.opentelemetry.logging.export.otlp.endpoint",
                 () -> "http://127.0.0.1:" + COLLECTOR.getAddress().getPort() + "/v1/logs");
     }
@@ -73,16 +79,9 @@ class BackgroundTest extends Platform {
         clock.ahead(Duration.ofHours(25));
         eventually(() -> stateOf(id).equals("EXPIRED"));
         clock.ahead(Duration.ZERO);
-        eventually(() -> {
-            try {
-                return mvc.perform(get("/actuator/prometheus")).andReturn().getResponse().getContentAsString()
-                        .contains("treasury_cases_open 0.0");
-            } catch (Exception error) {
-                throw new IllegalStateException(error);
-            }
-        });
-        mvc.perform(get("/actuator/prometheus")).andExpect(content().string(Matchers.containsString(
-                "resilience4j_circuitbreaker_state{name=\"scoring\",state=\"open\"} 0.0")));
+        eventually(() -> meters.get("treasury.cases.open").gauge().value() == 0);
+        eventually(() -> METRICS.stream().anyMatch(body -> body.contains("treasury.cases.open")
+                && body.contains("resilience4j.circuitbreaker.state") && body.contains("treasury.dead.letters")));
     }
 
     @Test

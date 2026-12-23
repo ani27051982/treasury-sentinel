@@ -1,0 +1,13 @@
+# Author: Animesh Kumar Dubey
+# Opens the inner services on this machine, for the end-to-end, load and failure tests only.
+services:
+  postgres:
+    ports: ["127.0.0.1:5436:5432"]
+  rail:
+    ports: ["127.0.0.1:8091:8091"]
+  archive:
+    ports: ["127.0.0.1:8333:8333"]
+  loki:
+    ports: ["127.0.0.1:3100:3100"]
+  risk-service:
+    ports: ["127.0.0.1:8001:8000"]

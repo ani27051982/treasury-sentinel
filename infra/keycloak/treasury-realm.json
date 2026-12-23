@@ -1,0 +1,475 @@
+{
+  "realm": "treasury",
+  "enabled": true,
+  "displayName": "Treasury Sentinel Local Development",
+  "displayNameHtml": "Treasury Sentinel <small>by Animesh Kumar Dubey</small>",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "loginWithEmailAllowed": true,
+  "bruteForceProtected": true,
+  "roles": {
+    "realm": [
+      {
+        "name": "viewer",
+        "description": "Read cases, liquidity, scenarios and models of the own company"
+      },
+      {
+        "name": "risk-officer",
+        "description": "Propose what happens to a held payment, ask for investigations and trainings"
+      },
+      {
+        "name": "approver",
+        "description": "Confirm or decline proposals of other people"
+      },
+      {
+        "name": "senior-approver",
+        "description": "Confirm proposals for large payments too"
+      },
+      {
+        "name": "model-approver",
+        "description": "Decide which model version is used"
+      },
+      {
+        "name": "auditor",
+        "description": "Read reports and the audit trail"
+      },
+      {
+        "name": "payment-source",
+        "description": "A system that sends payment and balance events"
+      },
+      {
+        "name": "risk-caller",
+        "description": "The treasury API, calling the risk service"
+      }
+    ]
+  },
+  "components": {
+    "org.keycloak.userprofile.UserProfileProvider": [
+      {
+        "providerId": "declarative-user-profile",
+        "config": {
+          "kc.user.profile.config": [
+            "{\"attributes\": [{\"name\": \"username\", \"displayName\": \"${username}\", \"validations\": {\"length\": {\"min\": 3, \"max\": 255}, \"username-prohibited-characters\": {}, \"up-username-not-idn-homograph\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"email\", \"displayName\": \"${email}\", \"validations\": {\"email\": {}, \"length\": {\"max\": 255}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"firstName\", \"displayName\": \"${firstName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"lastName\", \"displayName\": \"${lastName}\", \"validations\": {\"length\": {\"max\": 255}, \"person-name-prohibited-characters\": {}}, \"permissions\": {\"view\": [\"admin\", \"user\"], \"edit\": [\"admin\", \"user\"]}, \"multivalued\": false}, {\"name\": \"tenant\", \"displayName\": \"Company\", \"validations\": {\"length\": {\"max\": 40}}, \"permissions\": {\"view\": [\"admin\"], \"edit\": [\"admin\"]}, \"multivalued\": false}], \"groups\": []}"
+          ]
+        }
+      }
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "treasury-console",
+      "name": "Treasury console",
+      "enabled": true,
+      "publicClient": true,
+      "standardFlowEnabled": true,
+      "directAccessGrantsEnabled": false,
+      "redirectUris": [
+        "http://localhost:3000/*"
+      ],
+      "webOrigins": [
+        "http://localhost:3000"
+      ],
+      "attributes": {
+        "pkce.code.challenge.method": "S256",
+        "post.logout.redirect.uris": "+"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "consentRequired": false,
+          "config": {
+            "user.attribute": "tenant",
+            "claim.name": "tenant",
+            "jsonType.label": "String",
+            "multivalued": "false",
+            "aggregate.attrs": "false",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience treasury-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "treasury-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "treasury-api",
+      "name": "Treasury API, signing in as itself",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-service-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "audience risk-service",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "risk-service",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "aurora-payments",
+      "name": "Payment systems of Aurora",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-aurora-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "tenant",
+            "claim.value": "aurora",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience treasury-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "treasury-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    },
+    {
+      "clientId": "borealis-payments",
+      "name": "Payment systems of Borealis",
+      "enabled": true,
+      "publicClient": false,
+      "secret": "local-borealis-secret",
+      "standardFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "serviceAccountsEnabled": true,
+      "attributes": {
+        "access.token.lifespan": "300"
+      },
+      "protocolMappers": [
+        {
+          "name": "tenant",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-hardcoded-claim-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "tenant",
+            "claim.value": "borealis",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "audience treasury-api",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "treasury-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        },
+        {
+          "name": "realm roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "consentRequired": false,
+          "config": {
+            "claim.name": "realm_access.roles",
+            "multivalued": "true",
+            "jsonType.label": "String",
+            "access.token.claim": "true",
+            "id.token.claim": "false",
+            "userinfo.token.claim": "false",
+            "introspection.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "ravi",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "ravi@aurora.invalid",
+      "firstName": "Ravi",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "aurora"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "risk-officer"
+      ]
+    },
+    {
+      "username": "mona",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "mona@aurora.invalid",
+      "firstName": "Mona",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "aurora"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "approver"
+      ]
+    },
+    {
+      "username": "sana",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "sana@aurora.invalid",
+      "firstName": "Sana",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "aurora"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "senior-approver"
+      ]
+    },
+    {
+      "username": "theo",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "theo@aurora.invalid",
+      "firstName": "Theo",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "aurora"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "model-approver"
+      ]
+    },
+    {
+      "username": "iris",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "iris@aurora.invalid",
+      "firstName": "Iris",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "aurora"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "auditor"
+      ]
+    },
+    {
+      "username": "bruno",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bruno@borealis.invalid",
+      "firstName": "Bruno",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "borealis"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "risk-officer"
+      ]
+    },
+    {
+      "username": "bela",
+      "enabled": true,
+      "emailVerified": true,
+      "email": "bela@borealis.invalid",
+      "firstName": "Bela",
+      "lastName": "Demo",
+      "attributes": {
+        "tenant": [
+          "borealis"
+        ]
+      },
+      "credentials": [
+        {
+          "type": "password",
+          "value": "local-demo-only",
+          "temporary": false
+        }
+      ],
+      "realmRoles": [
+        "viewer",
+        "senior-approver",
+        "auditor"
+      ]
+    },
+    {
+      "username": "service-account-treasury-api",
+      "enabled": true,
+      "serviceAccountClientId": "treasury-api",
+      "realmRoles": [
+        "risk-caller"
+      ]
+    },
+    {
+      "username": "service-account-aurora-payments",
+      "enabled": true,
+      "serviceAccountClientId": "aurora-payments",
+      "realmRoles": [
+        "payment-source"
+      ]
+    },
+    {
+      "username": "service-account-borealis-payments",
+      "enabled": true,
+      "serviceAccountClientId": "borealis-payments",
+      "realmRoles": [
+        "payment-source"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+# Author: Animesh Kumar Dubey
+# Critical alerts are mailed at once, warnings are grouped (infra/observability/alertmanager.yml).
+# A breaker tries again every few seconds, so "open in the last minute" keeps its alert from flickering.
+# absent() can only watch a name it is given, so a new service needs its own line in ServiceDown. The alert
+# is itself a series with the job's name, so ALERTS is left out, or it would end the alert at once.
+groups:
+  - name: treasury-payments
+    rules:
+      - alert: ScoringBreakerOpen
+        expr: max(max_over_time(resilience4j_circuitbreaker_state{name="scoring", state="open"}[1m])) == 1
+        labels: {severity: critical}
+        annotations:
+          summary: "The risk model does not answer, so every payment is held for people"
+          action: "Nothing passes without a score. Check the risk service, and tell the risk officers to expect a longer queue."
+      - alert: PaymentsWaiting
+        expr: max(treasury_payments_waiting) > 0
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $value }} payments have waited for their screening for over 30 seconds"
+          action: "They wait at the rail and none is lost. Check the treasury API and the database."
+      - alert: RailUnknown
+        expr: max(treasury_cases_checking) > 0
+        for: 20s
+        labels: {severity: critical}
+        annotations:
+          summary: "The rail does not say what it did with {{ $value }} decided payments"
+          action: "The service keeps asking and sends nothing twice. Call the rail when this lasts."
+      - alert: RailBreakerOpen
+        expr: max(max_over_time(resilience4j_circuitbreaker_state{name="rail", state="open"}[1m])) == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "Commands to the payment rail are paused"
+          action: "Decisions are kept and carried out once the rail answers."
+      - alert: DecisionsRunningOut
+        expr: max(treasury_cases_due_soon) > 0
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "{{ $value }} held payments will be rejected within 4 hours"
+          action: "They need a proposal and a second person before then."
+      - alert: AuditTrailBroken
+        expr: max(treasury_audit_broken) > 0
+        labels: {severity: critical}
+        annotations:
+          summary: "The audit trail of {{ $value }} companies does not fit together"
+          action: "Somebody changed or removed an entry in the database. Compare it with the locked files."
+  - name: treasury-services
+    rules:
+      - alert: ServiceDown
+        expr: >-
+          absent({job="treasury-gateway", __name__!~"ALERTS.*"})
+          or absent({job="treasury-api", __name__!~"ALERTS.*"})
+          or absent({job="treasury-risk", __name__!~"ALERTS.*"})
+          or absent({job="treasury-stream", __name__!~"ALERTS.*"})
+          or absent({job="treasury-investigations", __name__!~"ALERTS.*"})
+          or absent({job="treasury-analytics", __name__!~"ALERTS.*"})
+          or absent({job="treasury-monitor", __name__!~"ALERTS.*"})
+          or absent({job="treasury-trainer", __name__!~"ALERTS.*"})
+        for: 30s
+        labels: {severity: critical}
+        annotations:
+          summary: "{{ $labels.job }} has stopped sending metrics"
+          action: "Held payments and started commands continue after a restart. Check the pod and its last log lines."
+      - alert: WorkerStuck
+        expr: max by (of) (treasury_worker_idle_seconds{of!="monitor"}) > 120
+        labels: {severity: warning}
+        annotations:
+          summary: "The worker {{ $labels.of }} has not finished a round for {{ $value | humanizeDuration }}"
+          action: "Its messages wait in Kafka. Its log says what it waits for."
+      - alert: OutboxNotDraining
+        expr: max(treasury_outbox_oldest_seconds) > 60
+        labels: {severity: warning}
+        annotations:
+          summary: "The oldest event has waited {{ $value | humanizeDuration }} for Kafka"
+          action: "Decisions go on and nothing is lost. Check Kafka."
+      - alert: MessagesUnusable
+        expr: >-
+          sum(increase(treasury_dead_letters_total[10m])) > 0
+          or sum(increase(treasury_worker_messages_total{result="dead"}[10m])) > 0
+        labels: {severity: warning}
+        annotations:
+          summary: "Messages arrived that no service can use"
+          action: "They are in the topic treasury.dead-letter. Tell the system that sent them."
+      - alert: RateLimitsOff
+        expr: min(gateway_rate_limiter_up) == 0
+        for: 15s
+        labels: {severity: warning}
+        annotations:
+          summary: "The gateway cannot reach Redis, so rate limits are off"
+          action: "Requests still pass. Check Redis."
+      - alert: SlowApi
+        expr: >-
+          histogram_quantile(0.95, sum by (le) (rate(
+          http_server_requests_milliseconds_bucket{job="treasury-gateway"}[5m]))) > 1500
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "One in twenty requests takes longer than {{ $value | humanize }} ms"
+          action: "Compare the services on the dashboard, then open a slow trace."
+  - name: treasury-models
+    rules:
+      - alert: ForecastBreakerOpen
+        expr: max(max_over_time(resilience4j_circuitbreaker_state{name="forecast", state="open"}[1m])) == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "No new liquidity forecasts"
+          action: "People see the last good one with its age. Check the risk service."
+      - alert: MarketDataOld
+        expr: max(treasury_market_age_seconds) > 3600
+        for: 5m
+        labels: {severity: warning}
+        annotations:
+          summary: "The newest exchange rate is {{ $value | humanizeDuration }} old"
+          action: "Amounts in euros use the last rate. Check the market feed."
+      - alert: ModelDrift
+        expr: max(treasury_model_drift) > 0.25
+        for: 1m
+        labels: {severity: warning}
+        annotations:
+          summary: "Payments differ from what the risk model was trained on"
+          action: "A new training was asked for. A model approver decides about its result on the Models page."
+      - alert: AnalyticsBreakerOpen
+        expr: max(max_over_time(treasury_breaker_open{of="warehouse"}[1m])) == 1
+        labels: {severity: warning}
+        annotations:
+          summary: "The analytics store does not answer"
+          action: "Reports are not available. Screening and decisions do not need it."
