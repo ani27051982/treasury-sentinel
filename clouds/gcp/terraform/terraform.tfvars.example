@@ -20,6 +20,8 @@ postgres_version = "17"
 db_tier          = "db-custom-1-3840"
 
 # Production hardening.
+standby_region       = ""     # e.g. "europe-west1"
+audit_location       = ""     # e.g. "EU"
 db_high_availability = false
 deletion_protection  = false
 

@@ -22,6 +22,7 @@ redis_sku_name    = "Balanced_B0"
 eventhubs_sku     = "Standard"
 
 # Production hardening: resource-group delete lock and Key Vault purge protection.
+geo_redundant       = false
 deletion_protection = false
 
 tags = {

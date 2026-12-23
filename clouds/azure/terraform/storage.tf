@@ -8,7 +8,7 @@ resource "azurerm_storage_account" "audit" {
   resource_group_name             = azurerm_resource_group.this.name
   account_kind                    = "StorageV2"
   account_tier                    = "Standard"
-  account_replication_type        = "LRS" # production: ZRS or GZRS
+  account_replication_type        = var.geo_redundant ? "GZRS" : "LRS"
   min_tls_version                 = "TLS1_2"
   https_traffic_only_enabled      = true
   allow_nested_items_to_be_public = false

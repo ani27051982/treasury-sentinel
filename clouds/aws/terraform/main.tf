@@ -10,6 +10,16 @@ provider "aws" {
   }
 }
 
+# The second Region (standby.tf).
+provider "aws" {
+  alias  = "standby"
+  region = coalesce(var.standby_region, var.region)
+
+  default_tags {
+    tags = local.tags
+  }
+}
+
 locals {
   name = "${var.project_name}-${var.environment}"
 

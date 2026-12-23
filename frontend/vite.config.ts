@@ -9,6 +9,7 @@ export default defineConfig({
   server: { port: 3000, strictPort: true, proxy: { "/api": "http://localhost:8080" } },
   preview: { port: 3000, strictPort: true },
   test: {
+    include: ["src/**/*.test.tsx"],
     environment: "jsdom",
     setupFiles: ["./src/test-setup.ts"],
     coverage: {

@@ -221,3 +221,9 @@ variable "audit_lock" {
     error_message = "audit_lock must be Unlocked or Locked."
   }
 }
+
+variable "geo_redundant" {
+  description = "Keep copies of the database backups and the audit files in Azure's paired region. The database part can only be chosen when it is created."
+  type        = bool
+  default     = false
+}

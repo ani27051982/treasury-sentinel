@@ -36,9 +36,9 @@ resource "azurerm_postgresql_flexible_server" "this" {
     active_directory_auth_enabled = false
   }
 
-  # Production: geo-redundant backups, longer retention and a zone-redundant high_availability block.
+  # Production: geo_redundant = true, longer retention and a zone-redundant high_availability block.
   backup_retention_days        = var.postgres_backup_retention_days
-  geo_redundant_backup_enabled = false
+  geo_redundant_backup_enabled = var.geo_redundant
 
   lifecycle {
     ignore_changes = [zone]

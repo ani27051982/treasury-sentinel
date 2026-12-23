@@ -7,8 +7,10 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
+    "check:e2e": "tsc -p e2e",
     "test": "vitest run",
-    "coverage": "vitest run --coverage"
+    "coverage": "vitest run --coverage",
+    "e2e": "playwright test --config e2e/playwright.config.ts"
   },
   "dependencies": {
     "react": "19.3.1",
@@ -28,7 +30,10 @@
     "typescript": "7.1.2",
     "vite": "8.4.4",
     "vitest": "5.1.2",
-    "@testing-library/user-event": "14.6.15"
+    "@testing-library/user-event": "14.6.15",
+    "@playwright/test": "1.66.1",
+    "axe-core": "4.14.1",
+    "@types/node": "24.10.1"
   },
   "engines": {
     "node": ">=20.19.0",

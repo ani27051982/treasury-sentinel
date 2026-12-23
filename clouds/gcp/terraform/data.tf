@@ -46,6 +46,32 @@ resource "google_sql_database_instance" "this" {
   depends_on = [google_service_networking_connection.private_services]
 }
 
+# With var.standby_region: a copy that follows the database and can be promoted when a region fails.
+resource "google_sql_database_instance" "standby" {
+  count = var.standby_region == "" ? 0 : 1
+
+  name                 = "${local.name}-pg-standby"
+  region               = var.standby_region
+  database_version     = google_sql_database_instance.this.database_version
+  master_instance_name = google_sql_database_instance.this.name
+
+  settings {
+    edition         = "ENTERPRISE"
+    tier            = var.db_tier
+    disk_type       = "PD_SSD"
+    disk_autoresize = true
+    user_labels     = local.labels
+
+    ip_configuration {
+      ipv4_enabled    = false
+      private_network = google_compute_network.this.id
+      ssl_mode        = "ENCRYPTED_ONLY"
+    }
+  }
+
+  deletion_protection = var.deletion_protection
+}
+
 # "treasury" for the platform, plus a database for Keycloak.
 resource "google_sql_database" "this" {
   for_each = toset(["treasury", "keycloak"])

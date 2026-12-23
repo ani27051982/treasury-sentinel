@@ -18,6 +18,7 @@ postgres_version  = "17"
 db_instance_class = "db.t4g.medium"
 
 # Production hardening.
+standby_region = ""            # e.g. "eu-central-1"
 db_multi_az         = false
 deletion_protection = false
 single_nat_gateway  = true

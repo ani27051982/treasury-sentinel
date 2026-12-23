@@ -215,3 +215,9 @@ variable "force_destroy" {
   type        = bool
   default     = false
 }
+
+variable "standby_region" {
+  description = "Second Region that gets the database backups and the audit files as they are written. Empty for none."
+  type        = string
+  default     = ""
+}

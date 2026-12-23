@@ -194,3 +194,15 @@ variable "audit_locked" {
   type        = bool
   default     = false
 }
+
+variable "standby_region" {
+  description = "Second region with a live copy of the database. Empty for none."
+  type        = string
+  default     = ""
+}
+
+variable "audit_location" {
+  description = "Where the audit files are kept. A multi-region such as EU keeps copies far apart. Empty for the region."
+  type        = string
+  default     = ""
+}

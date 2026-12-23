@@ -3,7 +3,7 @@
 
 resource "google_storage_bucket" "audit" {
   name                        = "${var.project_id}-${local.name}-audit"
-  location                    = var.region
+  location                    = coalesce(var.audit_location, var.region)
   storage_class               = "STANDARD"
   uniform_bucket_level_access = true
   public_access_prevention    = "enforced"
