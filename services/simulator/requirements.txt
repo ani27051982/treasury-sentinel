@@ -1,0 +1,4 @@
+# Author: Animesh Kumar Dubey
+fastapi>=0.115,<1
+uvicorn>=0.34,<1
+confluent-kafka>=2.6,<3
