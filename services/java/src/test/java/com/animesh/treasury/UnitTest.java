@@ -149,8 +149,13 @@ class UnitTest {
             assertThat(seen).containsExactly("token grant_type=client_credentials", "api Bearer abc", "api Bearer abc");
             RestClient refused = RestClient.builder().baseUrl(base).requestInterceptor(
                     new ServiceIdentity(registrations(base + "/refuses"), "risk-service", Duration.ofMillis(500))).build();
-            assertThatThrownBy(() -> refused.get().uri("/api").retrieve().toBodilessEntity())
-                    .as("no sign-in looks like any other failed call").isInstanceOf(ResourceAccessException.class);
+            RestClient notSetUp = RestClient.builder().baseUrl(base).requestInterceptor(new ServiceIdentity(
+                    registrations(base + "/token", AuthorizationGrantType.JWT_BEARER), "risk-service",
+                    Duration.ofMillis(500))).build();
+            for (RestClient without : List.of(refused, notSetUp)) {
+                assertThatThrownBy(() -> without.get().uri("/api").retrieve().toBodilessEntity())
+                        .as("no sign-in looks like any other failed call").isInstanceOf(ResourceAccessException.class);
+            }
         } finally {
             server.stop(0);
         }
@@ -166,8 +171,12 @@ class UnitTest {
     }
 
     private static ClientRegistrationRepository registrations(String tokenUri) {
+        return registrations(tokenUri, AuthorizationGrantType.CLIENT_CREDENTIALS);
+    }
+
+    private static ClientRegistrationRepository registrations(String tokenUri, AuthorizationGrantType grant) {
         return new InMemoryClientRegistrationRepository(ClientRegistration.withRegistrationId("risk-service")
-                .clientId("treasury-api").clientSecret("s").authorizationGrantType(AuthorizationGrantType.CLIENT_CREDENTIALS)
+                .clientId("treasury-api").clientSecret("s").authorizationGrantType(grant)
                 .tokenUri(tokenUri).build());
     }
 
@@ -235,5 +244,21 @@ class UnitTest {
         export.start();
         export.stop();
         assertThat(export.isRunning()).isFalse();
+    }
+
+    @Test
+    void aPaymentThatIsDecidedAtTheLastMomentDoesNotExpire() {
+        com.animesh.treasury.cases.CaseStore cases = mock();
+        com.animesh.treasury.cases.Decisions decisions = mock();
+        when(cases.overdue(any())).thenReturn(List.of(UUID.randomUUID()));
+        assertThat(new com.animesh.treasury.command.CommandRunner(mock(), mock(), cases, decisions, settings("http://x", ""),
+                Clock.systemUTC()).expire()).isZero();
+    }
+
+    @Test
+    void onlyCallersAreResolved() throws Exception {
+        var resolver = new com.animesh.treasury.security.CallerResolver();
+        assertThat(resolver.supportsParameter(new org.springframework.core.MethodParameter(
+                String.class.getMethod("concat", String.class), 0))).isFalse();
     }
 }

@@ -27,6 +27,7 @@ final class RiskStub {
     final List<JsonNode> decisions = new CopyOnWriteArrayList<>();
     volatile int broken; // an HTTP status that every call gets, or 0
     volatile boolean empty;
+    volatile Runnable whileScoring = () -> { };
 
     RiskStub() {
         try {
@@ -74,6 +75,7 @@ final class RiskStub {
     }
 
     private Object scores(JsonNode body) {
+        whileScoring.run();
         List<Object> scores = new ArrayList<>();
         for (JsonNode payment : body.get("payments")) {
             double score = payment.get("amount").decimalValue().remainder(java.math.BigDecimal.ONE).doubleValue();

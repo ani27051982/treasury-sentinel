@@ -2,7 +2,6 @@
 package com.animesh.treasury.command;
 
 import com.animesh.treasury.command.ActionBoundary.Permit;
-import com.animesh.treasury.command.RailCommand.Status;
 import com.animesh.treasury.outbox.Outbox;
 import java.time.Instant;
 import java.util.UUID;
@@ -39,9 +38,5 @@ class CommandStore {
                 + "updated_at = ? WHERE id = ?")
                 .params(result.status().name(), result.reference(), result.detail(), asked ? 1 : 0, Outbox.utc(now), id)
                 .update();
-    }
-
-    long count(Status status) {
-        return sql.sql("SELECT count(*) FROM rail_command WHERE status = ?").param(status.name()).query(Long.class).single();
     }
 }

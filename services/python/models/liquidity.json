@@ -1,0 +1,17 @@
+{
+ "metrics": {
+  "pinball": 0.448,
+  "insideTheBand": 0.7753,
+  "meanError": 1.3738,
+  "samples": 6095
+ },
+ "simple": {
+  "pinball": 0.6606,
+  "insideTheBand": 0.7333,
+  "meanError": 1.9513,
+  "samples": 6095
+ },
+ "serving": null,
+ "problems": [],
+ "reference": {}
+}

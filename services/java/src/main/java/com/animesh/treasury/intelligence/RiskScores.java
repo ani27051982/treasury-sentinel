@@ -48,15 +48,16 @@ public class RiskScores {
         static final Answer NONE = new Answer(null, Map.of());
     }
 
-    private record Questions(List<Question> payments) {
+    /** @param perEur what one euro buys, because the balances in Redis are in their own currency */
+    private record Questions(List<Question> payments, Map<String, BigDecimal> perEur) {
     }
 
     private record Scores(String modelVersion, List<Score> scores) {
     }
 
-    public Answer ask(List<Question> payments) {
+    public Answer ask(List<Question> payments, Map<String, BigDecimal> perEur) {
         try {
-            Scores answer = guard.call(() -> http.post().uri("/v1/scores").body(new Questions(payments)).retrieve()
+            Scores answer = guard.call(() -> http.post().uri("/v1/scores").body(new Questions(payments, perEur)).retrieve()
                     .body(Scores.class));
             return new Answer(answer.modelVersion(), answer.scores().stream()
                     .collect(Collectors.toMap(Score::id, Function.identity())));

@@ -87,8 +87,11 @@ class CommandTest extends Platform {
         UUID badSignature = confirmed("badsign");
         eventually(() -> stateOf(badSignature).equals("RELEASED"));
         assertThat(detail(badSignature).get("commands").get(0).get("detail").asString()).isEqualTo("The rail answered 401");
-        UUID odd = confirmed("odd");
-        eventually(() -> stateOf(odd).equals("RELEASED"));
+        for (String kind : new String[] {"odd", "empty"}) { // answers that say nothing: the rail is asked
+            UUID id = confirmed(kind);
+            eventually(() -> stateOf(id).equals("RELEASED"));
+            assertThat(detail(id).get("commands").get(0).get("statusChecks").asInt()).isEqualTo(1);
+        }
     }
 
     @Test

@@ -153,6 +153,8 @@ class DecisionTest extends Platform {
         sql.sql("ALTER TABLE proposal DROP CONSTRAINT proposal_check").update();
         sql.sql("UPDATE proposal SET action = 'REJECT', checker_id = 'a' WHERE case_id = ?").param(id).update();
         assertThatThrownBy(() -> boundary.permit(id)).hasMessageContaining("was not decided by two people");
+        sql.sql("UPDATE risk_case SET status = 'CHECKING' WHERE id = ?").param(id).update();
+        assertThatThrownBy(() -> boundary.permit(id)).hasMessageContaining("was not decided by two people");
         sql.sql("UPDATE payment SET status = 'PASSED' WHERE id = ?").param(id).update();
         assertThatThrownBy(() -> boundary.permit(id)).hasMessageContaining("is not waiting for a command");
         sql.sql("DELETE FROM proposal WHERE case_id = ?").param(id).update();

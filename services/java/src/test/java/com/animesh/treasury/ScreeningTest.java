@@ -116,7 +116,9 @@ class ScreeningTest extends Platform {
     @Test
     void theInvestigationGetsTheLiquidityAndOnlyOneNoticePerBurst() throws Exception {
         balance("ACC-1", "USD", "1090.00", Instant.parse("2026-12-10T12:00:00Z"));
+        read(as("vera", "VIEWER"), "/api/v1/liquidity"); // makes a forecast
         JsonNode first = event("case.opened", held(key("burst"), "100.90"));
+        assertThat(first.get("forecasts").get(0).get("days")).hasSize(7);
         JsonNode second = event("case.opened", held(key("burst"), "100.90"));
         assertThat(first.get("alert").asBoolean()).isTrue();
         assertThat(second.get("alert").asBoolean()).isFalse();
@@ -134,5 +136,14 @@ class ScreeningTest extends Platform {
         assertThat(screening.waitingFor(Duration.ofSeconds(30))).isEqualTo(1);
         assertThat(screening.batch()).isEqualTo(1);
         assertThat(stateOf(id)).isEqualTo("PASSED");
+    }
+
+    @Test
+    void aResultThatComesTooLateChangesNothing() throws Exception {
+        UUID id = taken("ACC-1", "100.95");
+        RISK.whileScoring = () -> sql.sql("UPDATE payment SET status = 'PASSED' WHERE id = ?").param(id).update();
+        assertThat(screening.batch()).isEqualTo(1);
+        assertThat(stateOf(id)).isEqualTo("PASSED");
+        assertThat(auditCount("case.opened")).isZero();
     }
 }

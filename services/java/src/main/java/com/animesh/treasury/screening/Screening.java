@@ -17,6 +17,7 @@ import com.animesh.treasury.intelligence.RiskScores.Question;
 import com.animesh.treasury.intelligence.RiskScores.Reason;
 import com.animesh.treasury.intelligence.RiskScores.Score;
 import com.animesh.treasury.liquidity.ForecastStore;
+import com.animesh.treasury.market.MarketData.Rate;
 import com.animesh.treasury.outbox.Outbox;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.math.BigDecimal;
@@ -28,6 +29,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.jdbc.core.simple.JdbcClient;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -107,12 +109,16 @@ public class Screening {
         }
         Answer answer = scores.ask(waiting.stream().map(p -> new Question(p.id(), p.tenant(), p.accountId(),
                 masking.key(p.tenant(), p.beneficiaryAccount()), p.rail().name(), p.amount(), p.currency(), p.amountEur(),
-                p.beneficiaryCountry(), p.requestedAt())).toList());
+                p.beneficiaryCountry(), p.requestedAt())).toList(), perEur());
         Map<String, Policy> limits = new HashMap<>();
         waiting.forEach(p -> limits.computeIfAbsent(p.tenant(), policies::of));
         transaction.executeWithoutResult(tx -> waiting.forEach(payment ->
                 store(payment, answer.byPayment().get(payment.id()), answer.modelVersion(), limits.get(payment.tenant()))));
         return waiting.size();
+    }
+
+    private Map<String, BigDecimal> perEur() {
+        return forecasts.rates().values().stream().collect(Collectors.toMap(Rate::currency, Rate::perEur));
     }
 
     /** Takes waiting payments for this replica only. A claim that ran out belongs to a replica that stopped. */

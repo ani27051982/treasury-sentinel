@@ -3,10 +3,6 @@ package com.animesh.treasury.command;
 
 /** What is known about a command after a call. */
 public record RailResult(RailCommand.Status status, String reference, String detail) {
-    static RailResult done(String reference) {
-        return new RailResult(RailCommand.Status.DONE, reference, null);
-    }
-
     static RailResult refused(String why) {
         return new RailResult(RailCommand.Status.REFUSED, null, why);
     }

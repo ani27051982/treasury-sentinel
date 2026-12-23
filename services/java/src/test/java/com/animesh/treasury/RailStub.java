@@ -71,6 +71,9 @@ final class RailStub {
         } else if (key.contains("odd")) {
             done.put(id, "DONE");
             RiskStub.answer(exchange, 200, "{\"status\":\"SENT\"}", "application/json");
+        } else if (key.contains("empty")) {
+            done.put(id, "DONE");
+            RiskStub.answer(exchange, 200, "{}", "application/json");
         } else if (key.contains("silent")) {
             done.put(id, "DONE");
             silentFor.put(id, key.contains("long") ? 5 : 1);

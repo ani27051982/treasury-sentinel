@@ -158,4 +158,21 @@ class FeedTest extends Platform {
         clock.ahead(Duration.ofDays(8));
         assertThat(relay.cleanUp()).isGreaterThanOrEqualTo(2);
     }
+
+    @Test
+    void aFailedEventWaitsTwiceAsLongEachTime() throws Exception {
+        balance("A", "EUR", "10", Instant.parse("2026-12-20T00:00:00Z"));
+        Outbox.Waiting event = outbox.claim(100, Duration.ofSeconds(60)).stream()
+                .filter(waiting -> waiting.eventKey().equals(company + ":A")).findFirst().orElseThrow();
+        for (int[] tryAndWait : new int[][] {{0, 1}, {3, 8}, {20, 60}}) {
+            outbox.failed(new Outbox.Waiting(event.id(), "t", "k", "{}", tryAndWait[0]), "no broker");
+            long wait = sql.sql("SELECT extract(epoch FROM next_attempt_at - now())::bigint FROM outbox_event WHERE id = ?")
+                    .param(event.id()).query(Long.class).single();
+            assertThat(wait).isBetween(tryAndWait[1] - 2L, tryAndWait[1] + 1L);
+        }
+        clock.ahead(Duration.ofMinutes(3));
+        while (relay.relay() > 0) {
+            // leave nothing behind for the other tests
+        }
+    }
 }
