@@ -44,7 +44,7 @@ export function App() {
   return (
     <div className="shell">
       <nav className="sidebar" aria-label="Pages">
-        <a className="brand" href="#/" aria-label="TS Treasury Sentinel, first page"><span className="brand-mark">TS</span><span>TREASURY<br />SENTINEL</span></a>
+        <a className="brand" href="#/"><span className="brand-mark" aria-hidden="true">TS</span><span>TREASURY{" "}<br />SENTINEL</span></a>
         <div className="nav-label">{company.toUpperCase()}</div>
         {pages.map((p) => (
           <a key={p.path} className={p === page ? "nav-item active" : "nav-item"} href={`#/${p.path}`} aria-current={p === page ? "page" : undefined} title={p.name}>
