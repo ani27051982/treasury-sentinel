@@ -17,11 +17,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.scheduling.concurrent.ThreadPoolTaskScheduler;
 import org.springframework.test.context.TestPropertySource;
 import tools.jackson.databind.JsonNode;
 
@@ -42,6 +45,8 @@ class BackgroundTest extends Platform {
     private LogExport logs;
     @Autowired
     private ScreeningLoop loop;
+    @Autowired
+    private ThreadPoolTaskScheduler timers;
 
     private static HttpServer collector() {
         try {
@@ -66,6 +71,19 @@ class BackgroundTest extends Platform {
                 () -> "http://127.0.0.1:" + COLLECTOR.getAddress().getPort() + "/v1/metrics");
         registry.add("management.opentelemetry.logging.export.otlp.endpoint",
                 () -> "http://127.0.0.1:" + COLLECTOR.getAddress().getPort() + "/v1/logs");
+    }
+
+    @Test
+    void oneTimerThatWaitsDoesNotStopTheOthers() throws Exception {
+        CountDownLatch away = new CountDownLatch(1);
+        try {
+            for (int stuck = 0; stuck < 6; stuck++) {
+                timers.submit(() -> away.await(20, TimeUnit.SECONDS));
+            }
+            timers.submit(() -> { }).get(10, TimeUnit.SECONDS);
+        } finally {
+            away.countDown();
+        }
     }
 
     @Test

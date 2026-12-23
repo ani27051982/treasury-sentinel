@@ -7,6 +7,7 @@ import base64
 import datetime
 import json
 import logging
+import runpy
 import threading
 import time
 from types import SimpleNamespace
@@ -40,6 +41,7 @@ def test_the_topics_are_made_once(broker, monkeypatch):
     monkeypatch.setenv("KAFKA_BOOTSTRAP_SERVERS", broker)
     assert len(topics.main()) == len(topics.TOPICS)
     assert topics.main() == []
+    runpy.run_path(topics.__file__, run_name="__main__")
     found = AdminClient({"bootstrap.servers": broker}).list_topics(timeout=10).topics
     assert len(found["treasury.cases"].partitions) == topics.PARTITIONS
     monkeypatch.setattr(topics, "TOPICS", ("more-copies-than-brokers",))
