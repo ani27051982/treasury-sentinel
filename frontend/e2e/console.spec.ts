@@ -61,11 +61,16 @@ async function look(page: Page, name: string) {
     const { violations } = await (window as unknown as { axe: typeof axe }).axe.run(document, { runOnly: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] });
     return violations.map((rule) => `${rule.id}: ${rule.nodes.map((node) => node.target).join(" | ")}`);
   });
-  expect(found, name).toEqual([]);
+  expect.soft(found, name).toEqual([]);
   await page.screenshot({ path: `e2e/artifacts/pictures/${name}.png` });
   await page.setViewportSize({ width: 390, height: 800 });
-  const [content, visible] = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth]);
-  expect(content, `${name} fits a phone`).toBeLessThanOrEqual(visible);
+  const sticksOut = await page.evaluate(() => {
+    const visible = document.documentElement.clientWidth;
+    if (document.documentElement.scrollWidth <= visible) return [];
+    return [...document.querySelectorAll("body *")].filter((part) => part.getBoundingClientRect().right > visible)
+      .map((part) => `${part.tagName} ${part.getAttribute("class") ?? ""} ${part.textContent?.slice(0, 30)}`).slice(-8);
+  });
+  expect.soft(sticksOut, `${name} fits a phone`).toEqual([]);
   await page.screenshot({ path: `e2e/artifacts/pictures/${name}-phone.png` });
   await page.setViewportSize({ width: 1360, height: 900 });
 }
