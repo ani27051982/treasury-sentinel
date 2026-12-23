@@ -98,6 +98,8 @@ def an_ordinary_payment_passes() -> None:
 
 
 def two_people_and_the_rail() -> None:
+    # The first forecast comes a minute after the start, and the advice says so when there is none.
+    wait_for(lambda: ravi.get("/liquidity").body.get("days"), "the first forecast is there", 150)
     case = held_case(aurora, ravi, f"e2e-{RUN}-large", 1_400_000)
     seen = ravi.get(f"/cases/{case}").body
     check(seen["needsSenior"] and seen["score"] >= 0.7 and seen["reasons"], "with a score and reasons")
