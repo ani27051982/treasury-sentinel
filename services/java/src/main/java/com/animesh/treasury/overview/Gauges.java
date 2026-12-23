@@ -1,6 +1,7 @@
 // Author: Animesh Kumar Dubey
 package com.animesh.treasury.overview;
 
+import com.animesh.treasury.audit.AuditArchive;
 import com.animesh.treasury.audit.AuditTrail;
 import com.animesh.treasury.cases.CaseStore;
 import com.animesh.treasury.cases.RiskCase.Status;
@@ -36,8 +37,10 @@ public class Gauges {
     private final Map<String, AtomicLong> values;
 
     public Gauges(CaseStore cases, Outbox outbox, Screening screening, MarketData market, AuditTrail audit,
-            MeterRegistry meters, Clock clock) {
+            AuditArchive archive, MeterRegistry meters, Clock clock) {
         this.readings = Map.of(
+                "treasury.audit.unarchived.seconds", new Reading("Age of the oldest audit entry in no locked file yet",
+                        archive::oldestWaiting),
                 "treasury.cases.open", new Reading("Held payments that wait for a proposal",
                         () -> cases.count(Status.OPEN)),
                 "treasury.cases.proposed", new Reading("Held payments that wait for a second person",

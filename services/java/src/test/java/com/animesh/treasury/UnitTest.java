@@ -206,7 +206,7 @@ class UnitTest {
         com.animesh.treasury.cases.CaseStore cases = mock();
         when(cases.count(any())).thenThrow(new DataAccessResourceFailureException("away"));
         SimpleMeterRegistry meters = new SimpleMeterRegistry();
-        new Gauges(cases, mock(), mock(), mock(), mock(), meters, Clock.systemUTC()).refresh();
+        new Gauges(cases, mock(), mock(), mock(), mock(), mock(), meters, Clock.systemUTC()).refresh();
         assertThat(meters.get("treasury.cases.open").gauge().value()).isZero();
     }
 

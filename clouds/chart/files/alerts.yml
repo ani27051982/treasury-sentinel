@@ -45,6 +45,12 @@ groups:
         annotations:
           summary: "The audit trail of {{ $value }} companies does not fit together"
           action: "Somebody changed or removed an entry in the database. Compare it with the locked files."
+      - alert: AuditNotArchived
+        expr: max(treasury_audit_unarchived_seconds) > 1800
+        labels: {severity: warning}
+        annotations:
+          summary: "Audit entries have waited {{ $value | humanizeDuration }} for their locked file"
+          action: "They are safe in the database. Check the object storage and the permission to write with a lock."
   - name: treasury-services
     rules:
       - alert: ServiceDown

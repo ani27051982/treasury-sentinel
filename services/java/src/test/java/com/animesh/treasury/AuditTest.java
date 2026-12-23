@@ -115,13 +115,17 @@ class AuditTest extends Platform {
         TreasuryProperties settings = new TreasuryProperties(null, null, null, null, null, null, new Audit(true, "audit-files",
                 "http://127.0.0.1:" + storage.getAddress().getPort(), "eu-central-1", true, Duration.ofDays(10)));
         try (AuditArchive archive = new AuditArchive(trail, sql, json, settings, clock)) {
+            clock.ahead(Duration.ofMinutes(5));
+            assertThat(archive.oldestWaiting()).isGreaterThanOrEqualTo(300);
             assertThat(archive.archive()).isGreaterThanOrEqualTo(3);
+            assertThat(archive.oldestWaiting()).isZero();
             assertThat(archive.archive()).isZero();
             write(1);
             assertThat(archive.archive()).isEqualTo(1);
             assertThat(archive.files(company)).extracting(AuditArchive.Archived::toSeq).containsExactly(4L, 3L);
         } finally {
             storage.stop(0);
+            clock.ahead(Duration.ZERO);
         }
         assertThat(puts).contains("PUT /audit-files/audit/" + company + "/000000000001-000000000003.ndjson COMPLIANCE",
                 "PUT /audit-files/audit/" + company + "/000000000004-000000000004.ndjson COMPLIANCE");

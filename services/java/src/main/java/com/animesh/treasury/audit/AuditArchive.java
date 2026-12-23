@@ -76,6 +76,13 @@ public class AuditArchive implements AutoCloseable {
         return written;
     }
 
+    /** Seconds since the oldest entry that is in no file yet; 0 when there is none, or nothing is archived here. */
+    public long oldestWaiting() {
+        return storage == null ? 0 : sql.sql("SELECT coalesce(extract(epoch FROM ?::timestamptz - min(at)), 0)::bigint "
+                + "FROM audit_entry e WHERE seq > (SELECT coalesce(max(to_seq), 0) FROM audit_archive WHERE tenant = e.tenant)")
+                .param(Outbox.utc(clock.instant())).query(Long.class).single();
+    }
+
     private long lastOf(String tenant) {
         return sql.sql("SELECT coalesce(max(to_seq), 0) FROM audit_archive WHERE tenant = ?").param(tenant)
                 .query(Long.class).single();

@@ -218,8 +218,9 @@ services:
         condition: service_completed_successfully
       archive-bucket:
         condition: service_completed_successfully
+      # Without its sign-in the API gets no scores, and would hold every payment.
       keycloak:
-        condition: service_started
+        condition: service_healthy
       rail:
         condition: service_healthy
     healthcheck:
@@ -234,7 +235,7 @@ services:
   archive-bucket:
     image: chrislusf/seaweedfs:latest
     entrypoint: ["/bin/sh", "-c"]
-    command: ["echo 's3.bucket.create -name=treasury-audit -withLock' | weed shell -master=archive:9333 | tee /dev/stderr | grep -qE 'created|exist'"]
+    command: ["echo 's3.bucket.create -name=treasury-audit -withLock' | weed shell -master=archive:9333 2>&1 | tee /dev/stderr | grep -qE 'created|exist'"]
     depends_on:
       archive:
         condition: service_healthy
@@ -310,8 +311,14 @@ services:
     environment:
       KC_BOOTSTRAP_ADMIN_USERNAME: admin
       KC_BOOTSTRAP_ADMIN_PASSWORD: admin-local-only
+      KC_HEALTH_ENABLED: "true"
     ports: ["127.0.0.1:8083:8080"]
     volumes: ["./infra/keycloak/treasury-realm.json:/opt/keycloak/data/import/treasury-realm.json:ro"]
+    healthcheck:
+      test: ["CMD", "bash", "-c", "exec 3<>/dev/tcp/localhost/9000 && printf 'GET /health/ready HTTP/1.0\\r\\n\\r\\n' >&3 && grep -q UP <&3"]
+      interval: 5s
+      timeout: 4s
+      retries: 40
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:0.167.0
