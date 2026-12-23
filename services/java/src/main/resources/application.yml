@@ -1,17 +1,154 @@
 # Author: Animesh Kumar Dubey
 server:
-  port: 8080
+  port: ${SERVER_PORT:8080}
+  # Finish running requests before the service stops.
+  shutdown: graceful
 spring:
+  application:
+    name: treasury-api
+  threads:
+    virtual:
+      enabled: true
   datasource:
-    url: ${SPRING_DATASOURCE_URL:jdbc:postgresql://localhost:5432/portfolio}
-    username: ${SPRING_DATASOURCE_USERNAME:portfolio}
-    password: ${SPRING_DATASOURCE_PASSWORD:local-only-change-me}
+    url: ${JDBC_DATABASE_URL:jdbc:postgresql://localhost:5436/treasury}
+    username: ${DATABASE_USER:treasury}
+    password: ${DATABASE_PASSWORD:treasury-local-only}
+    hikari:
+      connection-timeout: 5000
+      maximum-pool-size: ${DATABASE_POOL_SIZE:20}
+  flyway:
+    enabled: true
   data:
     redis:
-      host: ${SPRING_DATA_REDIS_HOST:localhost}
-      port: ${SPRING_DATA_REDIS_PORT:6379}
+      url: ${REDIS_URL:redis://localhost:6382}
+      timeout: 300ms
+      connect-timeout: 500ms
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:19093}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        request.timeout.ms: 15000
+        delivery.timeout.ms: 30000
+        max.block.ms: 5000
+    consumer:
+      group-id: treasury-api
+      auto-offset-reset: earliest
+    listener:
+      # The topics may be made after the service starts.
+      missing-topics-fatal: false
+      ack-mode: record
+    # Managed Kafka needs TLS and often SASL. Those settings come as SPRING_KAFKA_PROPERTIES_...
+    # environment variables (see the Helm chart).
+    properties:
+      security.protocol: ${KAFKA_SECURITY_PROTOCOL:PLAINTEXT}
+  security:
+    oauth2:
+      # This service's own sign-in, used when treasury.intelligence.client-registration is set.
+      client:
+        registration:
+          risk-service:
+            provider: keycloak
+            client-id: ${SERVICE_CLIENT_ID:treasury-api}
+            client-secret: ${SERVICE_CLIENT_SECRET:}
+            authorization-grant-type: client_credentials
+        provider:
+          keycloak:
+            token-uri: ${OIDC_TOKEN_URI:${OIDC_ISSUER_URI:http://localhost:8083/realms/treasury}/protocol/openid-connect/token}
+      resourceserver:
+        jwt:
+          # A token for another service, such as the risk service, is refused here.
+          audiences: ${OIDC_AUDIENCE:treasury-api}
+          issuer-uri: ${OIDC_ISSUER_URI:http://localhost:8083/realms/treasury}
+          jwk-set-uri: ${OIDC_JWK_SET_URI:${OIDC_ISSUER_URI:http://localhost:8083/realms/treasury}/protocol/openid-connect/certs}
 management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: health,info,prometheus
+  endpoint:
+    health:
+      probes:
+        enabled: true
+  health:
+    # The service works without Redis, only more slowly.
+    redis:
+      enabled: false
+  metrics:
+    distribution:
+      percentiles-histogram:
+        http.server.requests: true
+  tracing:
+    sampling:
+      probability: ${TRACE_SAMPLING:1.0}
+    export:
+      enabled: ${OTEL_ENABLED:false}
+  opentelemetry:
+    resource-attributes:
+      service.name: treasury-api
+    tracing:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/traces
+    logging:
+      export:
+        otlp:
+          endpoint: ${OTEL_EXPORTER_OTLP_ENDPOINT:http://localhost:4318}/v1/logs
+  otlp:
+    metrics:
+      export:
+        enabled: false
+  logging:
+    export:
+      otlp:
+        enabled: ${OTEL_LOGS_ENABLED:false}
+# The command saga. A replica that restarts under the same executor id continues its own commands, so
+# give every replica a stable name (a StatefulSet does).
+dbos:
+  application:
+    name: treasury-api
+    version: "1"
+  executor-id: ${SAGA_EXECUTOR_ID:${HOSTNAME:local}}
+  datasource:
+    schema: dbos
+treasury:
+  background: true
+  intake:
+    feeds-enabled: ${FEEDS_ENABLED:false}
+    may-be-ahead: PT5M
+    # Local default only; a real deployment sets both secrets from a secret store.
+    account-secret: ${ACCOUNT_KEY_SECRET:local-account-secret}
+    alert-once: PT10M
+  screening:
+    batch: 100
+    claim-for: PT30S
+  intelligence:
+    base-url: ${RISK_SERVICE_URL:http://localhost:8001}
+    # "risk-service" signs in at Keycloak before each call; empty calls without a token.
+    client-registration: ${RISK_SERVICE_CLIENT_REGISTRATION:}
+    score: {timeout: 500ms, at-once: 20, window: 20, minimum-calls: 20, open-for: PT15S}
+    forecast: {timeout: 2s, at-once: 5, window: 5, minimum-calls: 5, open-for: PT60S}
+    model: {timeout: 5s, at-once: 5, window: 10, minimum-calls: 5, open-for: PT30S}
+  rail:
+    base-url: ${RAIL_URL:http://localhost:8091}
+    signing-secret: ${RAIL_SIGNING_SECRET:local-rail-secret}
+    command: {timeout: 5s, at-once: 10, window: 10, minimum-calls: 10, open-for: PT30S}
+    status-checks: ${RAIL_STATUS_CHECKS:PT5S,PT15S,PT30S,PT1M,PT2M,PT5M}
+    later-checks: ${RAIL_LATER_CHECKS:PT5M}
+    retry-after: ${RAIL_RETRY_AFTER:PT15S}
+  cases:
+    # Longer than the longest wait between two questions above.
+    stale-after: ${CASE_STALE_AFTER:PT15M}
+  outbox:
+    batch: 200
+    claim-for: PT60S
+    keep-sent-for: P7D
+  audit:
+    archive-enabled: ${AUDIT_ARCHIVE_ENABLED:false}
+    bucket: ${AUDIT_BUCKET:treasury-audit}
+    # Empty uses Amazon S3. The access key comes from the usual AWS variables or the pod's identity.
+    endpoint: ${AUDIT_S3_ENDPOINT:}
+    region: ${AUDIT_S3_REGION:eu-central-1}
+    path-style: ${AUDIT_S3_PATH_STYLE:false}
+    keep-for: ${AUDIT_KEEP_FOR:P2555D}
