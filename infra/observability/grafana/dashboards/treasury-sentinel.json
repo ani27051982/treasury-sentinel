@@ -209,7 +209,7 @@
   {
    "id": 7,
    "type": "timeseries",
-   "title": "Calls to the risk model and the rail, p95",
+   "title": "Calls to the risk model and the rail, average",
    "datasource": {
     "type": "prometheus",
     "uid": "prometheus"
@@ -229,7 +229,7 @@
    "targets": [
     {
      "refId": "A",
-     "expr": "histogram_quantile(0.95, sum by (le, name) (rate(resilience4j_circuitbreaker_calls_milliseconds_bucket[5m])))",
+     "expr": "sum by (name) (rate(resilience4j_circuitbreaker_calls_milliseconds_sum[5m])) / sum by (name) (rate(resilience4j_circuitbreaker_calls_milliseconds_count[5m]))",
      "legendFormat": "{{name}}"
     }
    ]

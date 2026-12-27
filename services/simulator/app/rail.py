@@ -33,6 +33,7 @@ class Book:
             "CREATE TABLE IF NOT EXISTS command (id TEXT PRIMARY KEY, tenant TEXT, payment TEXT, action TEXT, "
             "status TEXT, silent_for INTEGER NOT NULL DEFAULT 0, received INTEGER NOT NULL DEFAULT 0)"
         )
+        self.db.execute("CREATE TABLE IF NOT EXISTS lost (tenant TEXT, payment TEXT, PRIMARY KEY (tenant, payment))")
 
     def _one(self, statement: str, *values) -> tuple | None:
         with self.lock:
@@ -49,6 +50,11 @@ class Book:
     def earlier(self, tenant: str, payment: str) -> int:
         """How many commands this payment had before."""
         return self._one("SELECT COUNT(*) FROM command WHERE tenant = ? AND payment = ?", tenant, payment)[0]
+
+    def loses(self, tenant: str, payment: str) -> bool:
+        """True for the first command of a payment, and only for that one."""
+        added = self._one("INSERT INTO lost VALUES (?, ?) ON CONFLICT DO NOTHING RETURNING 1", tenant, payment)
+        return added is not None
 
     def find(self, command_id: str) -> tuple[str, int] | None:
         return self._one("SELECT status, silent_for FROM command WHERE id = ?", command_id)
@@ -102,7 +108,7 @@ def create_app(path: str | None = None, secret: str | None = None, clock=time.ti
         payment, first = body["paymentKey"], book.earlier(body["tenant"], body["paymentKey"]) == 0
         if "refuse" in payment:
             raise HTTPException(422, "The payment was already called back by the sender")
-        if first and "lost" in payment:
+        if "lost" in payment and book.loses(body["tenant"], payment):
             raise HTTPException(503, "Try again later")
         silent = first and "silent" in payment
         book.receive(body, "DONE", 2 if silent else 0)

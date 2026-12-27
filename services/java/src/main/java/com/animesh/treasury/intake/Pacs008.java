@@ -51,7 +51,14 @@ final class Pacs008 {
         Element amount = element("IntrBkSttlmAmt");
         return new PaymentRequest(text("DbtrAcct", "Id", "Othr", "Id"), rail, new BigDecimal(amount.getTextContent().trim()),
                 amount.getAttribute("Ccy"), text("CdtrAcct", "Id", "Othr", "Id"), text("Cdtr", "PstlAdr", "Ctry"),
-                text("RmtInf", "Ustrd"), OffsetDateTime.parse(text("AccptncDtTm")).toInstant());
+                purpose(), OffsetDateTime.parse(text("AccptncDtTm")).toInstant());
+    }
+
+    /** The one part that may be missing: ISO 20022 does not ask for remittance information in words. */
+    private String purpose() {
+        Element information = child(transfer, "RmtInf");
+        Element words = information == null ? null : child(information, "Ustrd");
+        return words == null ? null : words.getTextContent().trim();
     }
 
     private String text(String... path) {
@@ -61,15 +68,21 @@ final class Pacs008 {
     private Element element(String... path) {
         Element at = transfer;
         for (String name : List.of(path)) {
-            Element next = null;
-            for (var node = at.getFirstChild(); node != null && next == null; node = node.getNextSibling()) {
-                next = node instanceof Element child && name.equals(child.getLocalName()) ? child : null;
-            }
+            Element next = child(at, name);
             if (next == null) {
                 throw Problem.unusable("The payment message has no " + String.join("/", path));
             }
             at = next;
         }
         return at;
+    }
+
+    private static Element child(Element at, String name) {
+        for (var node = at.getFirstChild(); node != null; node = node.getNextSibling()) {
+            if (node instanceof Element child && name.equals(child.getLocalName())) {
+                return child;
+            }
+        }
+        return null;
     }
 }

@@ -8,11 +8,14 @@ import math
 import numpy as np
 
 LEAST_SAMPLES = 200
+NO_HISTORY = "HISTORY_UNAVAILABLE"  # the treasury API adds this reason when the history could not be read
 
 
 def stability_index(reference: dict[str, list[float]], values: np.ndarray) -> float:
     """Population stability index: below 0.1 nothing changed, above 0.25 a lot did."""
-    edges = np.array(reference["edges"], dtype=float)
+    # The inputs were rounded to 4 places when they were stored. Counts such as "one payment today" lie on an
+    # edge, so the edges are rounded in the same way, or all of them would fall into the bin below.
+    edges = np.round(np.array(reference["edges"], dtype=float), 4)
     edges[0], edges[-1] = -np.inf, np.inf
     counts, _ = np.histogram(values, edges)
     now = np.maximum(counts / len(values), 1e-4)
@@ -20,13 +23,18 @@ def stability_index(reference: dict[str, list[float]], values: np.ndarray) -> fl
     return float(np.sum((now - before) * np.log(now / before)))
 
 
+def knows_history(reasons: list[dict] | None) -> bool:
+    """Without the history the inputs are placeholders, not what the payment looked like."""
+    return all(reason["code"] != NO_HISTORY for reason in reasons or [])
+
+
 def check(reference: dict[str, dict], rows: list[dict], limit: float) -> dict:
-    """``rows`` are screenings with ``score``, ``complete`` and ``inputs``.
+    """``rows`` are screenings with ``score``, ``reasons`` and ``inputs``.
 
     The training data is made up and holds far more bad payments than a normal week, so the score is
     reported and only the inputs decide whether the model drifts.
     """
-    usable = [row for row in rows if row["score"] is not None and row["inputs"]]
+    usable = [r for r in rows if r["score"] is not None and r["inputs"] and knows_history(r.get("reasons"))]
     detail: dict = {
         "samples": len(rows),
         "withoutScore": round(1 - len(usable) / len(rows), 4) if rows else 0.0,

@@ -90,6 +90,18 @@ def test_reasons_carry_the_numbers_of_the_payment():
     assert any("9 other payments left this account in the last hour" == reason["text"] for reason in reasons)
 
 
+def test_no_reason_claims_what_is_not_known():
+    """Neither the history nor the balance could be read, or nothing is raised: then no sentence says so."""
+    model = RiskModel(shipped("payment-risk"))
+    payments = [a_payment(amount_eur=a, country=c, rail="SEPA_INSTANT") for a in (50, 9000) for c in ("DE", "IR")]
+    blind = model.score(payments, [History(complete=False)] * 4)
+    codes = {reason["code"] for one in blind for reason in one["reasons"]}
+    assert "INSTANT_RAIL" in codes and codes <= {"LARGE_AMOUNT", "COUNTRY_RISK", "INSTANT_RAIL"}
+    known = History(payments=60, mean_log=np.log(5000), var_log=0.3, to_beneficiary=8, to_country=20)
+    codes = {reason["code"] for one in model.score(payments, [known] * 4) for reason in one["reasons"]}
+    assert not codes & {"BALANCE_PRESSURE", "DAY_TOTAL", "VELOCITY_DAY"}, codes
+
+
 def test_numpy_and_pytorch_agree():
     torch.manual_seed(1)
     module = risk.as_module([5, 8, 3, 2])

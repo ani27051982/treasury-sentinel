@@ -6,7 +6,12 @@ import static org.assertj.core.api.Assertions.assertThat;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
@@ -80,8 +85,9 @@ class ScreeningTest extends Platform {
         screening.batch();
         assertThat(stateOf(meanwhile)).isEqualTo("HELD");
         assertThat(RISK.authorizations).hasSize(asked); // it was not asked while the breaker is open
+        Thread.sleep(1200); // half open: it may ask again, and nobody knows yet what comes back
+        assertThat(read(as("vera", "VIEWER"), "/api/v1/overview").get("scoringAnswers").asBoolean()).isFalse();
         RISK.broken = 0;
-        Thread.sleep(1200);
         UUID after = taken("ACC-1", "100.01");
         screening.batch();
         assertThat(stateOf(after)).isEqualTo("PASSED");
@@ -89,6 +95,7 @@ class ScreeningTest extends Platform {
             taken("ACC-1", "100.01"); // fills the breaker's window with good answers for the other tests
             screening.batch();
         }
+        assertThat(read(as("vera", "VIEWER"), "/api/v1/overview").get("scoringAnswers").asBoolean()).isTrue();
     }
 
     @Test
@@ -145,5 +152,33 @@ class ScreeningTest extends Platform {
         assertThat(screening.batch()).isEqualTo(1);
         assertThat(stateOf(id)).isEqualTo("PASSED");
         assertThat(auditCount("case.opened")).isZero();
+    }
+
+    /** Each audit trail has one writer at a time, so two replicas must take the companies in the same order. */
+    @Test
+    void twoReplicasThatHoldPaymentsOfTheSameCompaniesDoNotBlockEachOther() throws Exception {
+        String first = company;
+        String second = company + "-b";
+        CyclicBarrier bothClaimed = new CyclicBarrier(2);
+        RISK.whileScoring = () -> {
+            try {
+                bothClaimed.await(5, TimeUnit.SECONDS);
+            } catch (Exception late) {
+                throw new IllegalStateException(late);
+            }
+        };
+        try (var replicas = Executors.newVirtualThreadPerTaskExecutor()) {
+            for (int round = 0; round < 4; round++) { // which company a batch starts with is left to chance
+                for (int i = 0; i < 200; i++) {
+                    company = i % 2 == 0 ? first : second;
+                    taken("ACC-1", "100.95");
+                }
+                for (var batch : replicas.invokeAll(List.<Callable<Integer>>of(screening::batch, screening::batch))) {
+                    assertThat(batch.get()).isEqualTo(100);
+                }
+            }
+        }
+        assertThat(sql.sql("SELECT count(*) FROM risk_case WHERE tenant IN (?, ?)").params(first, second)
+                .query(Long.class).single()).isEqualTo(800);
     }
 }

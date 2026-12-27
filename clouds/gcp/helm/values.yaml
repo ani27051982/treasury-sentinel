@@ -1,7 +1,7 @@
 # Author: Animesh Kumar Dubey
 # Google Kubernetes Engine, made by clouds/gcp/terraform. Replace every <placeholder> with that
-# `terraform output`. Needs in the cluster: External Secrets Operator, a Keycloak and an OpenTelemetry
-# Collector.
+# `terraform output`. Needs in the cluster: External Secrets Operator, the Prometheus Operator, a Keycloak
+# and an OpenTelemetry Collector.
 images: {registry: <registry_url>}
 
 config:
@@ -56,6 +56,9 @@ components:
     autoscaling: {min: 2, max: 6}
   stream-processor: {replicas: 2}
   investigator: {replicas: 2}
+
+# Google's load balancer adds two addresses to X-Forwarded-For: the caller's and then its own.
+trustedProxies: 2
 
 publicRoute:
   enabled: true

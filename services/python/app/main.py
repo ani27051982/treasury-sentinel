@@ -44,7 +44,8 @@ class PaymentIn(Camel):
     account_id: str
     beneficiary_key: str
     rail: str
-    amount_eur: float = Field(gt=0)
+    # A small amount in another currency can round to nothing. Refusing it would refuse the whole batch.
+    amount_eur: float = Field(ge=0)
     beneficiary_country: str = Field(pattern="^[A-Z]{2}$")
     requested_at: datetime
 
@@ -197,6 +198,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
                 {
                     "currency": series.currency,
                     "modelVersion": serving.label,
+                    "balance": series.balance,  # what the days start from
                     "days": serving.model.forecast(
                         series.balance,
                         np.array([flow.net for flow in series.flows]),
@@ -211,13 +213,16 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @app.post("/v1/scenarios", dependencies=[Checked])
     def scenario(body: ScenarioIn) -> dict:
+        moves: dict[str, float] = {}
+        for move in body.rate_moves:  # two moves of one currency add up
+            moves[move.currency] = moves.get(move.currency, 0.0) + move.percent
         return scenarios.simulate(
             body.available_eur,
             body.minimum_eur,
             [scenarios.Day(d.day, d.low_eur, d.middle_eur, d.high_eur) for d in body.days],
             [scenarios.Change(c.day, c.eur, c.what) for c in body.changes],
             body.exposure,
-            {move.currency: move.percent for move in body.rate_moves},
+            moves,
             body.outflow_percent,
         )
 

@@ -131,6 +131,7 @@ abstract class Platform {
     void repair() {
         RISK.broken = 0;
         RISK.empty = false;
+        RISK.tooLittleHistory = null;
         RISK.whileScoring = () -> { };
     }
 

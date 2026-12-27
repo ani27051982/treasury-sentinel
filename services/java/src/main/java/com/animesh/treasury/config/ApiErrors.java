@@ -5,6 +5,7 @@ import com.animesh.treasury.config.Guards.NotCalledException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataAccessException;
+import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ProblemDetail;
@@ -45,6 +46,14 @@ public class ApiErrors extends ResponseEntityExceptionHandler {
     ResponseEntity<ProblemDetail> riskServiceAway(Exception error) {
         LOG.warn("The risk service did not answer: {}", error.getMessage());
         return later("The risk service is not answering. Try again in a moment.");
+    }
+
+    /** The database works and cannot hold this, such as an amount with too many digits. Trying again changes nothing. */
+    @ExceptionHandler
+    ProblemDetail notStorable(DataIntegrityViolationException error) {
+        LOG.warn("The database refused a value: {}", error.getMessage());
+        return ProblemDetail.forStatusAndDetail(HttpStatus.UNPROCESSABLE_CONTENT,
+                "This holds a value that cannot be stored");
     }
 
     @ExceptionHandler({DataAccessException.class, TransactionException.class})

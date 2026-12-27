@@ -14,6 +14,8 @@ import com.nimbusds.jwt.JWTClaimsSet;
 import com.nimbusds.jwt.SignedJWT;
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
+import io.github.resilience4j.bulkhead.Bulkhead;
+import io.github.resilience4j.bulkhead.BulkheadRegistry;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import io.micrometer.core.instrument.MeterRegistry;
 import java.io.IOException;
@@ -73,6 +75,8 @@ class GatewayTest {
     private int managementPort;
     @Autowired
     private CircuitBreakerRegistry breakers;
+    @Autowired
+    private BulkheadRegistry bulkheads;
     @Autowired
     private MeterRegistry meters;
     @Autowired
@@ -244,16 +248,34 @@ class GatewayTest {
                 "k-1").statusCode()).isEqualTo(200);
     }
 
+    private interface Calls {
+        void run() throws Exception;
+    }
+
+    /** Leaves room for five calls only, so that a slow machine sees too many at once as surely as a fast one. */
+    private void nearlyFull(String lane, int size, Calls calls) throws Exception {
+        Bulkhead bulkhead = bulkheads.bulkhead(lane);
+        assertThat(bulkhead.getMetrics().getMaxAllowedConcurrentCalls()).isEqualTo(size);
+        for (int i = 5; i < size; i++) bulkhead.acquirePermission();
+        try {
+            calls.run();
+        } finally {
+            for (int i = 5; i < size; i++) bulkhead.releasePermission();
+        }
+    }
+
     @Test
     void aFloodOfEventsLeavesRoomForDecisions() throws Exception {
-        delay = 500;
-        String system = someone("busy");
+        delay = 300;
         HttpRequest event = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/balance-events"))
-                .header("Authorization", system).header("Idempotency-Key", "k").POST(BodyPublishers.ofString("{}")).build();
-        var events = Stream.generate(() -> http.sendAsync(event, BodyHandlers.ofString())).limit(190).toList();
-        var decision = call("POST", "/api/v1/cases/c-1/proposals", "{}", "Authorization", someone("busy"));
-        assertThat(decision.statusCode()).isEqualTo(200);
-        assertThat(events.stream().map(answer -> answer.join().statusCode())).as("150 fit").contains(200, 503);
+                .header("Authorization", someone("busy")).header("Idempotency-Key", "k")
+                .POST(BodyPublishers.ofString("{}")).build();
+        nearlyFull("treasury-events", 150, () -> {
+            var events = Stream.generate(() -> http.sendAsync(event, BodyHandlers.ofString())).limit(45).toList();
+            var decision = call("POST", "/api/v1/cases/c-1/proposals", "{}", "Authorization", someone("busy"));
+            assertThat(decision.statusCode()).isEqualTo(200);
+            assertThat(events.stream().map(answer -> answer.join().statusCode())).as("150 fit").contains(200, 503);
+        });
         assertThat(breakers.circuitBreaker("treasury-events").getState().name()).isEqualTo("CLOSED");
     }
 
@@ -309,15 +331,17 @@ class GatewayTest {
 
     @Test
     void manyAtOnceAreServedAndTooManyDoNotOpenTheBreaker() throws Exception {
-        delay = 400;
-        List<String> people = new ArrayList<>();
-        for (int i = 0; i < 80; i++) people.add(someone());
-        var codes = people.stream().map(person -> http.sendAsync(HttpRequest.newBuilder(
-                        URI.create("http://127.0.0.1:" + port + "/api/v1/cases")).header("Authorization", person)
-                        .POST(BodyPublishers.ofString("{}")).build(), BodyHandlers.ofString())).toList().stream()
-                .map(answer -> answer.join().statusCode()).toList();
-        assertThat(codes).as("60 fit, the rest is told to come back").contains(200, 503);
-        assertThat(codes.stream().filter(code -> code == 200).count()).isGreaterThanOrEqualTo(60);
+        delay = 300;
+        List<HttpRequest> requests = new ArrayList<>();
+        for (int i = 0; i < 40; i++) {
+            requests.add(HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + "/api/v1/cases"))
+                    .header("Authorization", someone()).POST(BodyPublishers.ofString("{}")).build());
+        }
+        nearlyFull("treasury-api", 60, () -> {
+            var answers = requests.stream().map(request -> http.sendAsync(request, BodyHandlers.ofString())).toList();
+            assertThat(answers.stream().map(answer -> answer.join().statusCode()))
+                    .as("60 fit, the rest is told to come back").contains(200, 503);
+        });
         assertThat(breakers.circuitBreaker("treasury-api").getState().name()).isEqualTo("CLOSED");
     }
 

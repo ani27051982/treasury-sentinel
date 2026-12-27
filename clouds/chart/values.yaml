@@ -41,7 +41,7 @@ config:
     pathStyle: false
     keepFor: P2555D
     keysFromSecret: false            # false: the pod's own cloud identity
-  vectorStore: {kind: pgvector, pineconeIndex: ""}     # or pinecone
+  vectorStore: {kind: pgvector, pineconeIndex: ""}     # or pinecone, with the address (https://...) of its index
   snowflake: {account: "", user: "", database: TREASURY, warehouse: "", host: "", port: "", protocol: ""}
   railUrl: ""                        # the connector of your payment rail
   otelEndpoint: ""                   # e.g. http://otel-collector:4318. Empty: no traces, metrics or logs.
@@ -69,7 +69,7 @@ limits:
   events: {rate: 100, burst: 200}    # a second, for each company
   user: {rate: 20, burst: 40}
   address: {rate: 500, burst: 1000}
-trustedProxies: 1                    # how many proxies in front of the gateway add to X-Forwarded-For
+trustedProxies: 1                    # how many addresses the proxies before the gateway add to X-Forwarded-For
 
 # replicas, resources, autoscaling {min, max, cpu}, extraEnv, nodeSelector, tolerations.
 components:
@@ -117,7 +117,7 @@ publicRoute:
   addresses: []
   tlsSecret: treasury-tls            # empty: plain HTTP
 
-# Alert rules for the Prometheus Operator. Its Prometheus must read the collector's metrics.
+# Alert rules for the Prometheus Operator, which has to be there first. Its Prometheus must read the collector's metrics.
 monitoring: {enabled: false, labels: {}}
 
 networkPolicy:

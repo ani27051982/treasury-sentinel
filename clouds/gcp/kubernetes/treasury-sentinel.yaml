@@ -450,7 +450,7 @@ spec:
             - {name: OIDC_JWK_SET_URI, value: "http://keycloak-service.keycloak.svc.cluster.local:8080/realms/treasury/protocol/openid-connect/certs"}
             - {name: API_URL, value: http://treasury-sentinel-treasury-api:8080}
             - {name: CONSOLE_URL, value: http://treasury-sentinel-console:8080}
-            - {name: TRUSTED_PROXIES, value: "1"}
+            - {name: TRUSTED_PROXIES, value: "2"}
             - {name: LIMIT_ADDRESS_RATE, value: "500"}
             - {name: LIMIT_ADDRESS_BURST, value: "1000"}
             - {name: LIMIT_EVENTS_RATE, value: "100"}
@@ -1355,6 +1355,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: treasury-sentinel-0.2.0
 spec:
+  # A Job cannot be changed. Gone soon after its work, it does not stand in the way of the next upgrade.
+  ttlSecondsAfterFinished: 300
   backoffLimit: 10
   template:
     metadata:

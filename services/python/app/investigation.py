@@ -42,8 +42,8 @@ NEXT_STEPS = {
     "OUTSIDE_HOURS": "Check whether a planned run or a person entered it",
     "BALANCE_PRESSURE": "Check the account's position and the next settlement window",
     "DAY_TOTAL": "Check the account's position and the next settlement window",
-    "SCORING_UNAVAILABLE": "Ask for a new investigation, and compare with earlier payments by hand",
-    "HISTORY_UNAVAILABLE": "Ask for a new investigation, and compare with earlier payments by hand",
+    "SCORING_UNAVAILABLE": "Compare it with earlier payments of this account by hand",
+    "HISTORY_UNAVAILABLE": "Compare it with earlier payments of this account by hand",
 }
 
 
@@ -91,7 +91,8 @@ def _liquidity(state: State) -> State:
     own = next((f for f in case["forecasts"] if f["currency"] == case["currency"]), None)
     if own is None:
         return {"liquidity": None, "gaps": [f"There is no forecast for {case['currency']}"]}
-    start = float(own["days"][0]["middle"]) * rate
+    # From the balance, so that tomorrow's move counts too. Forecasts stored by an older release lack it.
+    start = float(own.get("balance", own["days"][0]["middle"])) * rate
     days = [
         Day(d["day"], *(available + float(d[line]) * rate - start for line in ("low", "middle", "high")))
         for d in own["days"]

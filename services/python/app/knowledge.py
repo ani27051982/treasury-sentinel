@@ -4,7 +4,7 @@
 The store is pgvector in PostgreSQL, or Pinecone when VECTOR_STORE says so. Either way a search is
 limited to the caller's company and the shared documents. The embedding is a hashed bag of words and
 letter groups: it needs no model download, gives the same vector everywhere, and is good enough to
-find one of a few hundred short texts (tests/test_knowledge.py measures it).
+find one of a few hundred short texts (tests/test_investigation.py checks it).
 """
 
 from __future__ import annotations

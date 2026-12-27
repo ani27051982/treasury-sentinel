@@ -45,6 +45,15 @@ def test_memory_and_redis_give_the_model_the_same_numbers(store):
         np.testing.assert_allclose(found, expected, rtol=2e-3, atol=2e-3, err_msg=f"{number} {payment}")
 
 
+def test_two_quick_payments_to_a_new_beneficiary(store):
+    """The stream recorded both before the first was scored. The first is still the first."""
+    first, second = a_payment(1, beneficiary="new"), a_payment(2, beneficiary="new", at=NOON + 5)
+    store.record([first, second])
+    found = store.look([first, second], {})
+    assert [vector(p, h)[NAMES.index("new_beneficiary")] for p, h in zip((first, second), found, strict=True)] == [1, 0]
+    assert found[0].to_country == 0
+
+
 def test_a_repeated_payment_counts_once(store):
     payment = a_payment()
     assert store.record([payment, payment]) == 1
@@ -71,7 +80,13 @@ def test_other_payers_of_a_beneficiary(store):
 def test_an_unknown_balance_says_nothing(store):
     store.redis.hset("position:aurora", "acc-1", json.dumps({"currency": "XXX", "balance": 1, "creditLimit": 0}))
     assert store.look([a_payment()], {"EUR": 1.0})[0].available_eur is None
-    assert features(a_payment(), History())["balance_share"] == pytest.approx(0.2)
+    assert features(a_payment(), History())["balance_share"] == pytest.approx(0.0144)
+
+
+def test_all_keys_of_one_script_lie_in_one_slot():
+    """A clustered Redis (ElastiCache Serverless, Azure Managed Redis) refuses a script over several slots."""
+    keys = RedisHistory._keys(a_payment(tenant="aurora"))
+    assert {key[key.index("{") : key.index("}") + 1] for key in keys} == {"{aurora}"}
 
 
 def test_without_redis_the_history_is_marked_as_not_complete():

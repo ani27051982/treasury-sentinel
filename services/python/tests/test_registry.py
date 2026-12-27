@@ -52,6 +52,10 @@ def test_two_people_and_a_good_evaluation(registry):
     assert registry.decide("payment-risk", weak, False, "u-mona", "mona", "x")["status"] == "REJECTED"
     with pytest.raises(RefusedError, match="already decided"):
         registry.decide("payment-risk", weak, False, "u-mona", "mona", "x")
+    with pytest.raises(RefusedError, match="already decided"):  # a no stays a no
+        registered = registry.add("payment-risk", network, FINE, "u-ravi", "ravi")
+        registry.decide("payment-risk", registered, False, "u-mona", "mona", "x")
+        registry.decide("payment-risk", registered, True, "u-theo", "theo", "x")
     assert registry.decide("payment-risk", good, True, "u-mona", "mona", "Better")["status"] == "SERVING"
     with pytest.raises(RefusedError, match="already decided"):
         registry.decide("payment-risk", good, True, "u-mona", "mona", "x")
@@ -59,10 +63,18 @@ def test_two_people_and_a_good_evaluation(registry):
     # Back to the first version: a retired one can serve again.
     assert registry.decide("payment-risk", 1, True, "u-mona", "mona", "Go back")["status"] == "SERVING"
     view = registry.overview()[0]
-    assert [v["status"] for v in view["versions"]] == ["REJECTED", "RETIRED", "SERVING"]
+    assert [v["status"] for v in view["versions"]] == ["REJECTED", "REJECTED", "RETIRED", "SERVING"]
     assert "reference" not in view["versions"][0]["report"]
     with registry.pool.connection() as db, pytest.raises(psycopg.errors.CheckViolation):
         db.execute("UPDATE intelligence.model_version SET decided_by = requested_by WHERE version = 2")
+
+
+def test_the_version_that_serves_is_always_shown(registry):
+    ship(registry)
+    for _ in range(12):
+        registry.add("payment-risk", shipped("payment-risk"), FINE, "u-ravi", "ravi")
+    shown = [row["version"] for row in registry.overview()[0]["versions"]]
+    assert shown == [*range(13, 3, -1), 1]
 
 
 def test_a_changed_file_does_not_serve(registry):

@@ -34,7 +34,7 @@ Open <http://localhost:3000>. Everyone's password is `local-demo-only`.
 |---|---|---|
 | `ravi` | Aurora | propose what to do with a held payment, ask for a new model |
 | `mona` | Aurora | confirm or decline a proposal |
-| `sana` | Aurora | the same for payments from 1,000,000 EUR |
+| `sana` | Aurora | the same, also for payments from 1,000,000 EUR |
 | `theo` | Aurora | approve or reject a new model version |
 | `iris` | Aurora | read the audit trail and the reports |
 | `bruno`, `bela` | Borealis | propose and confirm for the other company, and see nothing of Aurora |
@@ -47,13 +47,13 @@ operators' mailbox on <http://localhost:8025>.
 
 | | |
 |---|---|
-| **Takes payments and balances** | Over HTTP or as ISO 20022 messages from Kafka. Each one is stored once, and account numbers become fingerprints |
+| **Takes payments and balances** | Over HTTP or from Kafka, where payments are ISO 20022 messages. Each one is stored once. The account number of a receiver stays in the treasury API: other parts get a fingerprint, people the last four digits |
 | **Scores and holds** | A PyTorch model with reasons for each score. No score, no complete history or a very large amount also means hold |
 | **Investigates** | A LangGraph run gathers the evidence, looks for similar cases and playbooks (pgvector or Pinecone), checks the money, and gives advice with its limits |
 | **Lets two people decide** | The database itself refuses the same person twice. After 24 hours without a decision the payment is rejected |
 | **Tells the payment rail once** | A saga survives restarts. While the rail is silent it is asked, never told again |
 | **Looks ahead** | A forecast with a likely range, minimum balances, bank holidays, and what-if runs with money in, delays, exchange rates and releases |
-| **Watches its models** | Drift checks, new trainings from closed cases, and a person who approves each version |
+| **Watches its models** | Drift checks, new trainings that add what people decided, and a person who approves each version |
 | **Keeps the records** | A chained audit trail, locked files in object storage, and reports from Snowflake |
 
 ## How it is built
@@ -79,13 +79,13 @@ made this way, with a low-level diagram for each.
 
 | Kind | What | Where |
 |---|---|---|
-| Unit, integration and regression | 200 tests against real PostgreSQL, Redis, Kafka and a Snowflake stand-in | `services/*`, `frontend/src` |
+| Unit, integration and regression | 234 tests against real PostgreSQL, Redis, Kafka and a Snowflake stand-in | `services/*`, `frontend/src` |
 | Coverage | At least 99% of lines and branches in each of the five parts, or the build fails | badges above |
-| End to end | The whole platform, 65 checks, and four stories in a browser with the WCAG 2.2 AA rules on each page | `infra/e2e`, `frontend/e2e` |
+| End to end | The whole platform, 77 checks, and four stories in a browser with the WCAG 2.2 AA rules on each page | `infra/e2e`, `frontend/e2e` |
 | Load | 100 payments a second for three minutes, then 300, with people working at the same time. Afterwards the database must hold each payment once | `infra/load` |
 | Failure | The table above, with cut and silent connections | `infra/faults` |
-| Security | Every image and library against known weaknesses, on each push and each Monday | `infra/scan` |
-| Kubernetes | The chart in a kind cluster, with a pod killed in the middle of a decision | `clouds/kind` |
+| Security | The six images of the platform, with every library in them, against known weaknesses, on each push and each Monday | `infra/scan` |
+| Kubernetes | The chart in a kind cluster, with the pods of the API killed in the middle of a decision | `clouds/kind` |
 
 The last full load run on a four-core machine took 37,434 payments: half within 8 ms and 95% within 20 ms
 at 100 a second, 95% within 236 ms at 300 a second, none lost and none twice.

@@ -11,6 +11,7 @@ import com.animesh.treasury.security.Caller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.DecimalMax;
 import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.Digits;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
@@ -50,13 +51,14 @@ public class Scenarios {
     }
 
     /** Money that comes in, for example from a credit line. */
-    public record Funding(@NotNull @Pattern(regexp = "[A-Z]{3}") String currency, @NotNull @Positive BigDecimal amount,
-            @Min(1) @Max(7) int day) {
+    public record Funding(@NotNull @Pattern(regexp = "[A-Z]{3}") String currency,
+            @NotNull @Positive @Digits(integer = 16, fraction = 2) BigDecimal amount, @Min(1) @Max(7) int day) {
     }
 
     /** An outgoing payment that is planned for {@code day} and leaves {@code by} days later instead. */
-    public record Delay(@NotNull @Pattern(regexp = "[A-Z]{3}") String currency, @NotNull @Positive BigDecimal amount,
-            @Min(1) @Max(7) int day, @Min(1) @Max(7) int by) {
+    public record Delay(@NotNull @Pattern(regexp = "[A-Z]{3}") String currency,
+            @NotNull @Positive @Digits(integer = 16, fraction = 2) BigDecimal amount, @Min(1) @Max(7) int day,
+            @Min(1) @Max(7) int by) {
     }
 
     public record Move(@NotNull @Pattern(regexp = "[A-Z]{3}") String currency,
@@ -107,7 +109,7 @@ public class Scenarios {
             changes.add(new Change(d.day(), eur(d.currency(), d.amount()), "delayed"));
             changes.add(new Change(d.day() + d.by(), eur(d.currency(), d.amount()).negate(), "settled later"));
         });
-        request.releases().forEach(id -> {
+        request.releases().stream().distinct().forEach(id -> {
             Released held = sql.sql("SELECT currency, amount FROM payment WHERE id = ? AND tenant = ? AND status = 'HELD'")
                     .params(id, caller.tenant()).query(Released.class).optional()
                     .orElseThrow(() -> Problem.notFound("held payment"));

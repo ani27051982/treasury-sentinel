@@ -50,9 +50,14 @@ public class CaseStore {
         return sql.sql("SELECT * FROM risk_case WHERE id = ? FOR UPDATE").param(id).query(RiskCase.class).single();
     }
 
-    /** @param action what will be sent to the rail, once that is decided */
+    /**
+     * A closed case stays closed, also when two replicas picked up its command.
+     *
+     * @param action what will be sent to the rail, once that is decided
+     */
     public void moveTo(UUID id, Status status, Action action, Instant now) {
-        sql.sql("UPDATE risk_case SET status = ?, action = coalesce(?, action), updated_at = ? WHERE id = ?")
+        sql.sql("UPDATE risk_case SET status = ?, action = coalesce(?, action), updated_at = ? WHERE id = ? "
+                + "AND status <> 'CLOSED'")
                 .params(status.name(), action == null ? null : action.name(), Outbox.utc(now), id).update();
     }
 

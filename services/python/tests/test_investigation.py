@@ -86,6 +86,14 @@ def test_a_payment_that_breaks_the_minimum_is_not_released(store):
     assert advice["action"] == "ESCALATE" and advice["liquidity"]["belowMinimum"] and failed(advice) == ["enough money"]
 
 
+def test_what_leaves_tomorrow_counts(store):
+    """The salaries take 2,500,000 tomorrow. A release of 100,000 more would break the minimum of 2,000,000."""
+    days = [{"day": f"2026-12-{10 + i}", "low": 1_500_000, "middle": 1_500_000, "high": 1_500_000} for i in range(7)]
+    forecast = {"currency": "EUR", "balance": 4_000_000, "days": days}
+    advice = Investigator(store).run("aurora", a_case(amount=100_000, amountEur=100_000, forecasts=[forecast]))
+    assert advice["liquidity"]["belowMinimum"] and advice["liquidity"]["lowestHeadroomEur"] == -600_000
+
+
 def test_unclear_signs_go_to_a_closer_look(store):
     advice = Investigator(store).run("aurora", a_case(score=0.5))
     assert advice["action"] == "ESCALATE" and "do not settle it" in advice["summary"]

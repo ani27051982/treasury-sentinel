@@ -54,6 +54,8 @@ class Worker:
         self.name, self.handle, self.batch = name, handle, batch
         self.consumer, self.producer = consumer, producer
         self.heartbeat = telemetry.Heartbeat(name)
+        # An alert on a counter that starts at its first event would miss that event.
+        telemetry.messages.add(0, {"worker": name, "result": "dead"})
         self.pause = 1.0
         consumer.subscribe(topics)
 
@@ -70,7 +72,7 @@ class Worker:
         try:
             if messages:
                 self._handle(messages)
-                self.consumer.commit(asynchronous=False)
+                self._done(messages)
                 telemetry.messages.add(len(messages), {"worker": self.name, "result": "done"})
             self.pause = 1.0
             self.heartbeat.beat()
@@ -113,6 +115,16 @@ class Worker:
         log.warning("A message on %s cannot be used: %r", message.topic(), error)
         kafka.send_and_wait(self.producer, DEAD_LETTER, message.value() or b"", message.key())
         telemetry.messages.add(1, {"worker": self.name, "result": "dead"})
+
+    def _done(self, messages: list[kafka.Message]) -> None:
+        """Commits these messages and nothing else. A plain commit would take everything that was read, also
+        a message of another partition that failed before and still has to be read again."""
+        after: dict[tuple[str, int], int] = {}
+        for message in messages:
+            place = (message.topic(), message.partition())
+            after[place] = max(after.get(place, 0), message.offset() + 1)
+        self.consumer.commit(offsets=[TopicPartition(*place, offset) for place, offset in after.items()],
+                             asynchronous=False)  # fmt: skip
 
     def _back_to(self, messages: list[kafka.Message]) -> None:
         first: dict[tuple[str, int], int] = {}
@@ -201,7 +213,12 @@ class Monitor:
         self.drift = max(found["features"].values(), default=0.0)
         self.registry.add_health(RISK, version, found["status"], found)
         if found["status"] == "DRIFT":
-            self._train(RISK, "DRIFT")
+            # A version that waits for its decision is the answer to this drift. Without this, every check
+            # would ask for one more of the same.
+            if self.registry.waits_for_approval(RISK):
+                log.info("The model drifts; a new version already waits for approval")
+            else:
+                self._train(RISK, "DRIFT")
         for name in (RISK, "liquidity"):
             if self.registry.last_trained(name) > self.settings.retrain_every_days:
                 self._train(name, "SCHEDULE")

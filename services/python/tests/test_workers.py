@@ -13,16 +13,18 @@ import numpy as np
 import pytest
 import redis
 
-from app import drift, worker
+from app import drift, synthetic, worker
 from app.config import Settings
 from app.features import NAMES
-from app.history import RedisHistory
+from app.history import MemoryHistory, RedisHistory
 from app.kafka import DeliveryError
 from app.knowledge import PgKnowledge
 from app.registry import Registry
-from app.serving import ship
+from app.risk_model import RiskModel
+from app.serving import SHIPPED, ship
 from app.warehouse import NotSetUpError, Warehouse
 from tests.conftest import a_case, a_payment, event
+from tests.test_models import shipped
 
 TAKEN = {
     "paymentId": "p-1", "accountId": "acc-1", "beneficiaryKey": "b-1", "rail": "SWIFT", "currency": "EUR",
@@ -31,9 +33,9 @@ TAKEN = {
 
 
 class Message:
-    def __init__(self, body, offset=0, error=None):
+    def __init__(self, body, offset=0, error=None, partition=0):
         self.body = body if isinstance(body, bytes) or body is None else json.dumps(body).encode()
-        self.number, self.problem = offset, error
+        self.number, self.problem, self.part = offset, error, partition
 
     def error(self):
         return self.problem
@@ -48,7 +50,7 @@ class Message:
         return "t"
 
     def partition(self):
-        return 0
+        return self.part
 
     def offset(self):
         return self.number
@@ -57,6 +59,7 @@ class Message:
 class Consumer:
     def __init__(self, *batches):
         self.batches, self.commits, self.seeks, self.closed = list(batches), 0, [], False
+        self.committed = {}
 
     def subscribe(self, topics):
         self.topics = topics
@@ -64,8 +67,9 @@ class Consumer:
     def consume(self, number, timeout):
         return self.batches.pop(0) if self.batches else []
 
-    def commit(self, *, asynchronous):
+    def commit(self, *, offsets, asynchronous):
         self.commits += 1
+        self.committed |= {(place.topic, place.partition): place.offset for place in offsets}
 
     def seek(self, partition):
         self.seeks.append(partition.offset)
@@ -143,6 +147,22 @@ def test_a_service_that_is_away_is_waited_for():
     assert consumer.commits == 1 and part.pause == 1.0
 
 
+def test_a_batch_that_worked_does_not_commit_one_that_failed():
+    """Kafka hands out the partitions in turn. If the first one waits for a retry and the service is
+    stopped, the commit of the second must not have taken the first along."""
+
+    def handle(events):
+        if events[0]["type"] == "away":
+            raise OSError("away")
+
+    good = [Message(event("fine", {}), 4, partition=1), Message(event("fine", {}), 3, partition=1)]
+    part, consumer = a_worker(handle, [Message(event("away", {}), 7)], good)
+    stop = SimpleNamespace(wait=lambda _: None)
+    part.round(stop)
+    part.round(stop)
+    assert consumer.seeks == [7] and consumer.committed == {("t", 1): 5}
+
+
 def test_a_message_is_not_dropped_when_the_dead_letter_topic_is_away():
     part, consumer = a_worker(lambda _: None, [Message(b"{", 4)], producer=Producer(broken=True))
     part.round(SimpleNamespace(wait=lambda _: None))
@@ -212,6 +232,22 @@ def test_drift_asks_for_a_training_and_a_normal_week_does_not(registry, warehous
     assert registry.overview()[0]["health"]["status"] == "DRIFT"
 
 
+def test_a_drift_that_lasts_asks_for_one_version_and_not_for_one_at_each_check(registry, warehouse):
+    ship(registry)
+    warehouse.load(screened(400, 3))
+    monitor = worker.Monitor(registry, warehouse, Settings.read({}))
+    fine = {"problems": [], "metrics": {}, "reference": {}}
+    for _ in range(4):
+        assert monitor.check()["status"] == "DRIFT"
+        if run := registry.next_training():  # the trainer does what was asked for
+            version = registry.add("payment-risk", shipped("payment-risk"), fine, "monitor", "Monitoring")
+            registry.finish_training(run["id"], version, None)
+    assert [v["status"] for v in registry.overview()[0]["versions"]] == ["CANDIDATE", "SERVING"]
+    registry.decide("payment-risk", 2, False, "u-theo", "theo", "Not better")
+    monitor.check()
+    assert registry.next_training()["reason"] == "DRIFT"  # decided, and the drift is still there
+
+
 def test_an_old_model_is_trained_again(registry, warehouse):
     ship(registry)
     with registry.pool.connection() as db:
@@ -237,6 +273,35 @@ def test_drift_numbers():
     found = drift.check(reference, [*rows, {"score": None, "inputs": None}], 0.25)
     assert found["features"] == {"x": 0.0} and found["status"] == "HEALTHY" and found["withoutScore"] > 0
     assert drift.check(reference, [], 0.25)["withoutScore"] == 0
+
+
+def test_payments_like_those_of_the_training_do_not_drift():
+    """Through the same rounding as in serving. Counts like 1 or 2 payments a day are the borders
+    of the bins."""
+    model = RiskModel(shipped("payment-risk"))
+    report = json.loads((SHIPPED / "payment-risk.json").read_text())
+    rows, available = synthetic.payments(accounts=120, days=60, seed=9)
+    history = MemoryHistory()
+    history.available = available
+    payments = []
+    for payment, _ in rows:
+        payments.append((payment, history.look(payment)))
+        history.record(payment)
+    found = drift.check(report["reference"], model.score(*map(list, zip(*payments, strict=True))), 0.25)
+    assert found["status"] == "HEALTHY" and max(found["features"].values()) < 0.1, found
+
+
+def test_a_payment_without_its_history_is_no_drift_and_teaches_nothing(warehouse):
+    reference = {"x": {"edges": [0, 1, 2], "shares": [0.5, 0.5]}, "score": {"edges": [0, 0.5, 1], "shares": [0.9, 0.1]}}
+    reasons = [{"code": "HISTORY_UNAVAILABLE", "text": "No history", "weight": 1}]
+    rows = [{"score": 0.2, "inputs": {"x": i % 2 + 0.5}, "reasons": []} for i in range(300)]
+    blind = [{"score": 0.9, "inputs": {"x": 0.0}, "reasons": reasons}] * 300
+    found = drift.check(reference, rows + blind, 0.25)
+    assert found["status"] == "HEALTHY" and found["withoutScore"] == 0.5
+    data = {"outcome": "REJECTED", "byPeople": True, "inputs": {"x": 1}, "reasons": []}
+    unread = data | {"reasons": reasons, "inputs": {"x": 0}}
+    warehouse.load([event("case.closed", data), event("case.closed", unread, 2)])
+    assert warehouse.decided() == [({"x": 1}, 1)]
 
 
 def test_the_analytics_store_opens_again_after_an_error(warehouse, snowflake_settings):
@@ -271,3 +336,11 @@ def test_every_part_can_be_built_and_started(monkeypatch, database_url, redis_ur
     with pytest.raises(SystemExit, match="no part"):
         runpy.run_path(worker.__file__, run_name="__main__")
     assert Registry
+
+
+def test_the_count_of_dead_messages_starts_at_zero(monkeypatch):
+    """Or the alert, which looks for an increase, would miss the first one."""
+    counted = []
+    monkeypatch.setattr(worker.telemetry, "messages", SimpleNamespace(add=lambda n, what: counted.append((n, what))))
+    worker.Worker("test", ["t"], lambda events: None, Consumer(), Producer())
+    assert counted == [(0, {"worker": "test", "result": "dead"})]

@@ -175,4 +175,37 @@ class FeedTest extends Platform {
             // leave nothing behind for the other tests
         }
     }
+
+    /** Correct JSON, but nothing that could ever be stored. Tried again for ever it would hold up every payment behind it. */
+    @Test
+    void whatTheDatabaseCannotHoldDoesNotStopTheFeed() throws Exception {
+        String large = pacs008("9999999999999999.99").replace("\"EUR\"", "\"GBP\""); // too many euros for the column
+        feed(company, "feed-large", "SWIFT", large);
+        feed("t".repeat(41), "feed-tenant", "SWIFT", pacs008("1.10"));
+        kafka.send("treasury.feed.payments", "k", "null");
+        feed(company, "feed-after", "SWIFT", pacs008("1.10"));
+        eventually(() -> sql.sql("SELECT count(*) FROM payment WHERE tenant = ?").param(company).query(Long.class).single() == 1);
+
+        kafka.send("treasury.feed.market", "k", "{\"asOf\":\"2026-12-21T00:00:00Z\",\"perEur\":{\"SGD\":1.47}}");
+        kafka.send("treasury.feed.market", "k", "{\"asOf\":\"2026-12-21T00:00:00Z\",\"perEur\":{\"SGD\":null},\"holidays\":[]}");
+        kafka.send("treasury.feed.market", "k", "{\"asOf\":\"2026-12-21T00:00:00Z\",\"perEur\":{\"SGD\":1.48},\"holidays\":[]}");
+        eventually(() -> market.rate("SGD").perEur().compareTo(new BigDecimal("1.48")) == 0);
+        assertThat(all("treasury.dead-letter")).anyMatch(value -> value.contains("feed-large"))
+                .anyMatch(value -> value.contains("feed-tenant"));
+    }
+
+    @Test
+    void eventsAreClaimedInTheOrderInWhichTheyWereSaved() throws Exception {
+        for (int i = 0; i < 60; i++) {
+            balance("A", "EUR", String.valueOf(i), Instant.parse("2026-12-20T00:00:00Z").plusSeconds(i));
+        }
+        List<Integer> balances = outbox.claim(1000, Duration.ofSeconds(60)).stream()
+                .filter(waiting -> waiting.eventKey().equals(company + ":A"))
+                .map(waiting -> RiskStub.JSON.readTree(waiting.payload()).get("data").get("balance").asInt()).toList();
+        assertThat(balances).hasSize(60).isSorted();
+        clock.ahead(Duration.ofMinutes(3));
+        while (relay.relay() > 0) {
+            // leave nothing behind for the other tests
+        }
+    }
 }

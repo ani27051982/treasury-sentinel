@@ -74,7 +74,7 @@ function Version({ version, reload }: { version: ModelVersion; reload: () => Pro
       <summary>Version {version.version} <span className={`status ${LOOKS[version.status]}`}>{NAMES[version.status]}</span></summary>
       <div className="table-wrap">
         <table>
-          <thead><tr><th scope="col">On payments it never saw</th><th scope="col">This version</th><th scope="col">A simple model</th></tr></thead>
+          <thead><tr><th scope="col">On data it never saw</th><th scope="col">This version</th><th scope="col">A simple model</th></tr></thead>
           <tbody>{Object.keys(metrics).map((name) => <tr key={name}><td>{METRICS[name] ?? words(name)}</td><td><b>{metrics[name]}</b></td><td>{simple[name]}</td></tr>)}</tbody>
         </table>
       </div>

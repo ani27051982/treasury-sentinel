@@ -4,7 +4,7 @@
 
 ![What Terraform and the chart make](../../docs/architecture/deployment-azure.png)
 
-AKS, a virtual network with NAT, Event Hubs with its Kafka endpoint, Azure Database for PostgreSQL, Azure Managed Redis, Blob Storage with immutable versions, Key Vault and Container Registry. The pods sign in with workload identity.
+AKS, a virtual network with NAT, Event Hubs with its Kafka endpoint, Azure Database for PostgreSQL, Azure Managed Redis, Blob Storage with immutable versions, Key Vault and Container Registry. The API writes audit files with its workload identity. Event Hubs, Redis and PostgreSQL still take a key or a password, which come from Key Vault.
 
 - [terraform/](terraform): the cloud's own parts
 - [helm/values.yaml](helm/values.yaml): the settings of the [chart](../chart) for this cloud

@@ -6,7 +6,7 @@ import com.animesh.treasury.accounts.Positions.Position;
 import com.animesh.treasury.market.MarketData;
 import com.animesh.treasury.outbox.Outbox;
 import com.animesh.treasury.security.Caller;
-import io.github.resilience4j.circuitbreaker.CircuitBreaker;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker.State;
 import io.github.resilience4j.circuitbreaker.CircuitBreakerRegistry;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -67,7 +67,7 @@ public class OverviewController {
                 + "FROM risk_case WHERE tenant = ? AND status IN ('OPEN', 'PROPOSED')")
                 .params(Outbox.utc(now.plus(4, ChronoUnit.HOURS)), caller.tenant()).query(Cases.class).single();
         return new Overview(now, available, change(yesterday, available), payments.all(), payments.passed(),
-                payments.held(), cases.open(), cases.proposed(), cases.dueSoon(), answers("scoring"), answers("rail"),
+                payments.held(), cases.open(), cases.proposed(), cases.dueSoon(), state("scoring") == State.CLOSED, state("rail") != State.OPEN,
                 hours(caller.tenant(), now));
     }
 
@@ -80,8 +80,9 @@ public class OverviewController {
                 .divide(before.abs(), 1, RoundingMode.HALF_UP);
     }
 
-    private boolean answers(String breaker) {
-        return breakers.circuitBreaker(breaker).getState() != CircuitBreaker.State.OPEN;
+    /** Half open says nothing yet: scoring counts as back after good answers, the rail, which is seldom called, at once. */
+    private State state(String breaker) {
+        return breakers.circuitBreaker(breaker).getState();
     }
 
     private List<Hour> hours(String tenant, Instant now) {

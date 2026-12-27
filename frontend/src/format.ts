@@ -4,6 +4,11 @@ const number = (digits: number, options: Intl.NumberFormatOptions = {}) =>
 
 export const money = (amount: number, currency = "EUR") =>
   number(0, { style: "currency", currency, minimumFractionDigits: 0 }).format(amount);
+/** With its cents, for the payment that two people decide about: 482,500 stays short and 120.35 stays whole. */
+export const exact = (amount: number, currency: string) => {
+  const text = new Intl.NumberFormat("en-GB", { style: "currency", currency }).format(amount);
+  return Number.isInteger(amount) ? text.replace(/\.0+$/, "") : text;
+};
 export const short = (eur: number) =>
   number(1, { style: "currency", currency: "EUR", notation: "compact", minimumFractionDigits: 0 }).format(eur);
 export const count = (value: number) => number(0).format(value);

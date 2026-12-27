@@ -1,5 +1,5 @@
 // Author: Animesh Kumar Dubey
-// Payment events at a steady rate and then at three times that rate, while eight people work in the
+// Payment events at a steady rate and then at three times that rate, while seven people work in the
 // console. run_load.py starts this and afterwards compares the counts with the database.
 import http from 'k6/http';
 import { check, sleep } from 'k6';

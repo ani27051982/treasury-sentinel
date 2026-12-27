@@ -110,12 +110,13 @@ class RedisHistory:
 
     @staticmethod
     def _keys(payment: Payment) -> list[str]:
-        account = f"{payment.tenant}:{payment.account}"
+        # A clustered Redis runs a script only when all its keys lie in one slot. The part in braces chooses it.
+        tenant = f"{{{payment.tenant}}}"
         return [
-            f"history:seen:{payment.id}",
-            f"history:recent:{account}",
-            f"history:stats:{account}",
-            f"history:payers:{payment.tenant}:{payment.beneficiary}",
+            f"history:seen:{tenant}:{payment.id}",
+            f"history:recent:{tenant}:{payment.account}",
+            f"history:stats:{tenant}:{payment.account}",
+            f"history:payers:{tenant}:{payment.beneficiary}",
         ]
 
     def record(self, payments: list[Payment]) -> int:
@@ -169,9 +170,10 @@ class RedisHistory:
             last_hour=sum(1 for _, at in others if at > p.at - HOUR),
             last_day=len(others),
             last_day_eur=sum(eur for eur, _ in others),
-            # The stream may have been faster than the scoring: then the payment itself is counted.
-            to_beneficiary=int(to_b or 0) - (first_b == p.id),
-            to_country=int(to_c or 0) - (first_c == p.id),
+            # The stream may have been faster than the scoring: then the payment itself is counted, and perhaps
+            # later ones too. Before the first payment to a beneficiary there was none.
+            to_beneficiary=0 if first_b == p.id else int(to_b or 0),
+            to_country=0 if first_c == p.id else int(to_c or 0),
             payers_of_beneficiary=len([who for who in payers if who != p.account]),
             available_eur=_available(position, per_eur),
         )

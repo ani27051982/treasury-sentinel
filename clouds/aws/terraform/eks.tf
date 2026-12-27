@@ -28,8 +28,10 @@ module "eks" {
     kube-proxy = {}
     # Resource metrics for the HorizontalPodAutoscalers (EKS community add-on).
     metrics-server = {}
+    # Without this setting the network policies of the chart are accepted and do nothing.
     vpc-cni = {
-      before_compute = true
+      before_compute       = true
+      configuration_values = jsonencode({ enableNetworkPolicy = "true" })
     }
   }
 

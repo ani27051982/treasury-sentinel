@@ -59,9 +59,10 @@ def events_and_people(results: Path) -> None:
     held = int(sql(f"SELECT count(*) {ours} AND status <> 'PASSED'"))
     check(cases == held, f"each of the {held} held ones has one case")
     waiting = "SELECT count(*) FROM outbox_event WHERE status = 'PENDING'"
-    wait_for(lambda: int(sql(waiting)) < 50, "the outbox is empty", 180)
+    wait_for(lambda: int(sql(waiting)) < 50, "the outbox went down to under 50 waiting events", 180)
     lag = 'sum(rate(treasury_worker_messages_total{worker="stream", result="done"}[1m]))'
-    check(metric(lag), "and the workers kept reading")
+    # The sum is there with a zero too, so its value counts.
+    check(any(float(row["value"][1]) > 0 for row in metric(lag)), "and the workers kept reading")
     check(k6.returncode == 0, "the answers came in time")
 
 

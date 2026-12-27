@@ -78,6 +78,9 @@ def test_scores(api, settings):
     assert answer["modelVersion"] == "payment-risk:1"
     assert [s["id"] for s in answer["scores"]] == ["p-1", "p-2"]
     assert all(0 <= s["score"] <= 1 and s["complete"] and s["inputs"] for s in answer["scores"])
+    # 0.40 Indian rupees are 0.00 euros. The others in the batch still get their score.
+    tiny = api.post("/v1/scores", json={"payments": [PAYMENT, PAYMENT | {"id": "p-3", "amountEur": 0}], "perEur": {}})
+    assert [s["id"] for s in tiny.json()["scores"]] == ["p-1", "p-3"]
     bad = api.post("/v1/scores", json={"payments": [PAYMENT | {"amountEur": -1}], "perEur": {}})
     assert bad.status_code == 422 and "payments.0.amountEur" in bad.json()["detail"]
     assert bad.headers["content-type"] == "application/problem+json"
@@ -95,7 +98,7 @@ def test_forecasts(api):
     }
     found = api.post("/v1/forecasts", json=body).json()["forecasts"]
     assert [(f["currency"], f["modelVersion"], len(f["days"])) for f in found] == [("EUR", "liquidity:1", 7)]
-    assert found[0]["days"][0]["day"] == "2026-11-29"
+    assert found[0]["days"][0]["day"] == "2026-11-29" and found[0]["balance"] == 1000
 
 
 def test_scenarios(api):
@@ -115,6 +118,10 @@ def test_scenarios(api):
     assert result["days"][1]["low"] == 38 and result["revaluationEur"] == -5
     assert result["daysBelowMinimum"] == ["2026-12-11", "2026-12-12"]
     assert result["lowestHeadroomEur"] == -14 and "is likely to fall" in result["advice"]
+    # Two moves of one currency add up, and the euro cannot move against itself.
+    moves = [{"currency": "USD", "percent": -5}, {"currency": "USD", "percent": -4}, {"currency": "EUR", "percent": 50}]
+    several = body | {"exposure": {"USD": 50, "EUR": 50}, "rateMoves": moves}
+    assert api.post("/v1/scenarios", json=several).json()["revaluationEur"] == -4.5
     narrow = body | {"changes": [{"day": 3, "eur": -40, "what": "Payment"}]}
     assert "could fall below the minimum from day 3" in api.post("/v1/scenarios", json=narrow).json()["advice"]
 

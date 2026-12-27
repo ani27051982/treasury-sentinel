@@ -20,6 +20,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.support.TransactionTemplate;
 import tools.jackson.databind.JsonNode;
 
 class LiquidityTest extends Platform {
@@ -29,6 +30,8 @@ class LiquidityTest extends Platform {
     private Liquidity liquidity;
     @Autowired
     private MarketData market;
+    @Autowired
+    private TransactionTemplate transaction;
 
     @DynamicPropertySource
     static void own(DynamicPropertyRegistry registry) {
@@ -145,5 +148,52 @@ class LiquidityTest extends Platform {
         assertThat(market.age(now.plusSeconds(5))).isEqualTo(5);
         market.apply(new MarketData.Update(now, Map.of("USD", new java.math.BigDecimal("1.09")), List.of()));
         sql.sql("UPDATE fx_rate SET per_eur = 1.09 WHERE currency = 'USD'").update();
+    }
+
+    @Test
+    void aDayEndsAtMidnightUtcWhereverTheServiceRuns() throws Exception {
+        balance("A", "EUR", "100", Instant.parse("2026-12-01T12:00:00Z"));
+        balance("A", "EUR", "150", Instant.parse("2026-12-02T20:00:00Z"));
+        for (String zone : List.of("UTC", "Asia/Kolkata", "America/New_York")) {
+            transaction.executeWithoutResult(tx -> {
+                sql.sql("SET LOCAL TIME ZONE '" + zone + "'").update();
+                assertThat(positions.flows(company, "EUR", LocalDate.parse("2026-12-01"), LocalDate.parse("2026-12-03")))
+                        .as(zone).extracting(flow -> flow.day() + " " + flow.net())
+                        .containsExactly("2026-12-02 50.00", "2026-12-03 0.00");
+            });
+        }
+    }
+
+    @Test
+    void aCurrencyWithoutAForecastStaysInTheTotal() throws Exception {
+        balance("A", "EUR", "3000000", Instant.now());
+        balance("B", "CHF", "950000", Instant.now());
+        RISK.tooLittleHistory = "CHF";
+        JsonNode view = view();
+        double chf = view.get("currencies").get(0).get("availableEur").asDouble();
+        assertThat(view.get("currencies").get(0).get("forecast").isNull()).isTrue();
+        assertThat(view.get("days").get(0).get("middleEur").asDouble()).isEqualTo(3_000_000 + chf);
+        assertThat(view.get("days").get(0).get("lowEur").asDouble()).isEqualTo(2_999_900 + chf);
+    }
+
+    @Test
+    void aScenarioTakesOnlyAmountsThatAPaymentCouldHaveAndEachReleaseOnce() throws Exception {
+        balance("A", "EUR", "500", Instant.now());
+        for (String kind : List.of("fundings", "delays")) {
+            postAs(as("vera", "VIEWER"), "/api/v1/scenarios", Map.of("name", "x", kind, List.of(Map.of("currency", "EUR",
+                    "amount", new java.math.BigDecimal("1e100000"), "day", 1, "by", 1)))).andExpect(status().isBadRequest());
+        }
+        String held = held(key("scenario"), "109.92").toString();
+        postAs(as("vera", "VIEWER"), "/api/v1/scenarios", Map.of("name", "x", "releases", List.of(held, held)))
+                .andExpect(status().isCreated());
+        assertThat(RISK.scenarios.getLast().get("changes")).hasSize(1);
+    }
+
+    @Test
+    void ratesFromTheFutureAreRefused() {
+        var later = new MarketData.Update(Instant.now().plus(1, ChronoUnit.DAYS),
+                Map.of("INR", new java.math.BigDecimal("98")), List.of());
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> market.apply(later)).hasMessageContaining("in the future");
+        assertThat(market.rate("INR").perEur()).isEqualByComparingTo("97.5");
     }
 }

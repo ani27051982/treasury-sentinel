@@ -52,14 +52,18 @@ public class Outbox {
                         utc(now), utc(now)).update();
     }
 
-    /** Takes due events for this replica only. A claim that ran out belongs to a replica that stopped. */
+    /**
+     * Takes due events for this replica only, the oldest first. A claim that ran out belongs to a replica
+     * that stopped.
+     */
     @Transactional
     public List<Waiting> claim(int limit, Duration claimFor) {
         Instant now = clock.instant();
-        return sql.sql("UPDATE outbox_event SET claimed_until = :until WHERE id IN (SELECT id FROM outbox_event "
+        return sql.sql("WITH taken AS (UPDATE outbox_event SET claimed_until = :until WHERE id IN (SELECT id FROM outbox_event "
                 + "WHERE status = 'PENDING' AND next_attempt_at <= :now AND (claimed_until IS NULL OR claimed_until < :now) "
                 + "ORDER BY next_attempt_at, created_at LIMIT :limit FOR UPDATE SKIP LOCKED) "
-                + "RETURNING id, topic, event_key, payload, attempts")
+                + "RETURNING id, topic, event_key, payload, attempts, created_at) "
+                + "SELECT id, topic, event_key, payload, attempts FROM taken ORDER BY created_at")
                 .param("until", utc(now.plus(claimFor))).param("now", utc(now)).param("limit", limit)
                 .query(Waiting.class).list();
     }

@@ -65,8 +65,12 @@ public class RiskService {
                 .body(Map.of("by", by, "name", name)).retrieve().body(JsonNode.class));
     }
 
+    /**
+     * Has no breaker here, because the risk service has one for the analytics store: a store that is away
+     * must not keep people from the models.
+     */
     public JsonNode heldPayments(String tenant, LocalDate from, LocalDate to) {
-        return modelGuard.call(() -> models.get().uri("/v1/reports/held-payments?tenant={tenant}&from={from}&to={to}",
-                tenant, from, to).retrieve().body(JsonNode.class));
+        return models.get().uri("/v1/reports/held-payments?tenant={tenant}&from={from}&to={to}", tenant, from, to)
+                .retrieve().body(JsonNode.class);
     }
 }

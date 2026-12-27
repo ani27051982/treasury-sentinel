@@ -189,7 +189,8 @@ it("tries a what-if with every kind of change", async () => {
   fireEvent.change(within(later).getByLabelText("Days later"), { target: { value: "4" } });
   await user.click(screen.getByRole("button", { name: "Add a move" }));
   const rates = screen.getByRole("group", { name: "Exchange rates move" });
-  await user.selectOptions(within(rates).getByLabelText("Currency"), "EUR");
+  expect(within(rates).queryByRole("option", { name: "EUR" })).toBeNull();
+  await user.selectOptions(within(rates).getByLabelText("Currency"), "USD");
   fireEvent.change(within(rates).getByLabelText("Percent against the euro"), { target: { value: "-7.5" } });
   await user.click(screen.getByLabelText(/PAY-20001/));
   await user.click(screen.getByLabelText(/PAY-20002/));
@@ -203,7 +204,7 @@ it("tries a what-if with every kind of change", async () => {
     name: "All of it", outflowPercent: 20, releases: ["c-2"],
     fundings: [{ currency: "USD", amount: 750_000, day: 3 }],
     delays: [{ currency: "USD", amount: 10, day: 2, by: 4 }],
-    rateMoves: [{ currency: "EUR", percent: -7.5 }],
+    rateMoves: [{ currency: "USD", percent: -7.5 }],
   });
   fireEvent.keyDown(chart, { key: "ArrowRight" });
   expect(document.querySelector(".tip")).toHaveTextContent("With the changes");
@@ -217,9 +218,30 @@ it("starts with an empty what-if page", async () => {
   expect(await screen.findByText("Nothing tried yet")).toBeVisible();
   expect(await screen.findByText("None.")).toBeVisible();
   expect(screen.getByText("No payment is held.")).toBeVisible();
-  await userEvent.click(screen.getByRole("button", { name: "Add a move" }));
-  await userEvent.clear(screen.getByLabelText("Percent against the euro"));
-  expect(screen.getByLabelText("Percent against the euro")).toHaveValue(null);
+  expect(screen.getByRole("button", { name: "Add a move" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Add money" }));
+  await userEvent.clear(screen.getByLabelText("Amount"));
+  expect(screen.getByLabelText("Amount")).toHaveValue(null);
+});
+
+it("leaves out a payment that was decided after it was ticked", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  const api = backend({
+    "GET /liquidity": [liquidity],
+    "GET /cases": [page([summary(), summary({ id: "c-2", number: "PAY-20002", amount: 120.35 })]), page([summary()])],
+    "GET /scenarios": [[]],
+    "POST /scenarios": [scenario()],
+  });
+  await open("scenarios", "Try a change before it happens");
+  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+  await user.type(await screen.findByLabelText("Name"), "Both");
+  await user.click(await screen.findByLabelText("PAY-20001, €482,500"));
+  await user.click(screen.getByLabelText("PAY-20002, €120.35"));
+  await act(() => vi.advanceTimersByTimeAsync(60_000));
+  expect(screen.queryByLabelText(/PAY-20002/)).toBeNull();
+  await user.click(screen.getByRole("button", { name: "Work it out" }));
+  await waitFor(() => expect(api.of("POST /scenarios")).toHaveLength(1));
+  expect(api.of("POST /scenarios")[0].body).toMatchObject({ releases: ["c-1"] });
 });
 
 it("lets a risk officer ask for a training and a model approver decide", async () => {
@@ -307,6 +329,21 @@ it("reads, checks and takes away the audit trail", async () => {
   await waitFor(() => expect(saved).toHaveBeenCalledWith("audit.ndjson"));
   fireEvent.change(screen.getByLabelText("Case or model"), { target: { value: " PAY-1 " } });
   expect(await screen.findByText("There is no entry.")).toBeVisible();
+});
+
+it("leads back from the end of the entries of one case", async () => {
+  backend({
+    "GET /audit": [({ query }: { query: URLSearchParams }) => (query.get("before") ? [] : [entry(60), entry(11)])],
+    "GET /audit/archive": [[]],
+  });
+  await open("audit", "Who did what, and when");
+  fireEvent.change(screen.getByLabelText("Case or model"), { target: { value: "PAY-20001" } });
+  await screen.findAllByText("Action: RELEASE, Amount: 5");
+  await userEvent.click(screen.getByRole("button", { name: "Older" }));
+  expect(await screen.findByText("There is no entry.")).toBeVisible();
+  expect(screen.getByRole("button", { name: "Older" })).toBeDisabled();
+  await userEvent.click(screen.getByRole("button", { name: "Newest" }));
+  expect(await screen.findAllByText("Action: RELEASE, Amount: 5")).toHaveLength(2);
 });
 
 it("shows an empty archive and the monthly report with its file", async () => {

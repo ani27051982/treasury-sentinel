@@ -94,6 +94,10 @@ public class Liquidity {
                 forecast.path("days").forEach(day -> add(days, day, rates.get(currency)));
             }
         });
+        // A currency with too little history for a forecast counts with what is there now, so that it is not missing.
+        views.stream().filter(view -> view.forecast() == null).map(CurrencyView::availableEur).forEach(still ->
+                days.replaceAll((day, sum) -> new DayTotal(day, sum.lowEur().add(still), sum.middleEur().add(still),
+                        sum.highEur().add(still))));
         BigDecimal total = views.stream().map(CurrencyView::availableEur).reduce(BigDecimal.ZERO, BigDecimal::add);
         BigDecimal minimum = policies.of(tenant).minimumEur();
         return new View(total, minimum, total.subtract(minimum), current, views, List.copyOf(days.values()),
@@ -139,6 +143,9 @@ public class Liquidity {
     }
 
     public void refreshAll() {
-        sql.sql("SELECT DISTINCT tenant FROM balance_event").query(String.class).list().forEach(this::refresh);
+        sql.sql("SELECT DISTINCT tenant FROM balance_event").query(String.class).list().forEach(tenant -> {
+            positions.reload(tenant); // a balance that came while Redis was away is only in the database
+            refresh(tenant);
+        });
     }
 }

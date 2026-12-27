@@ -16,6 +16,8 @@ import numpy as np
 HOUR = 3600.0
 DAY = 24 * HOUR
 ENOUGH = 5  # payments that an account needs before its usual amounts mean something
+# What an ordinary payment, and an ordinary day, takes of the account's money in the training data.
+USUAL_SHARE, USUAL_DAY_SHARE = 0.0144, 0.0645
 
 # Illustrative weights, not an official list. The three highest are the countries that the Financial
 # Action Task Force asks its members to act against.
@@ -68,9 +70,9 @@ def _amount_z(payment: Payment, history: History) -> float:
     return float(np.clip((payment.log_amount - history.mean_log) / spread, -4, 8))
 
 
-def _share(eur: float, history: History) -> float:
+def _share(eur: float, history: History, usual: float) -> float:
     if history.available_eur is None:
-        return 0.2  # about what is usual, so an unknown balance says nothing
+        return usual  # so an unknown balance says nothing
     return min(eur / max(history.available_eur, 1.0), 2.0)
 
 
@@ -102,6 +104,8 @@ FEATURES = (
     Feature("thin_history", "THIN_HISTORY", "There are only {payments} earlier payments to compare with"),
 )
 NAMES = tuple(feature.name for feature in FEATURES)
+# These need no history. The others mean nothing when it could not be read.
+WITHOUT_HISTORY = {"log_amount", "country_risk", "outside_hours", "instant", "round_amount"}
 
 
 def vector(payment: Payment, history: History) -> np.ndarray:
@@ -117,8 +121,8 @@ def vector(payment: Payment, history: History) -> np.ndarray:
             COUNTRY_RISK.get(payment.country, 0.05 if payment.country in NEAR else 0.25),
             _outside_hours(payment.at),
             float(payment.rail == "SEPA_INSTANT"),
-            _share(payment.amount_eur, history),
-            _share(payment.amount_eur + history.last_day_eur, history),
+            _share(payment.amount_eur, history, USUAL_SHARE),
+            _share(payment.amount_eur + history.last_day_eur, history, USUAL_DAY_SHARE),
             float(payment.amount_eur >= 1000 and payment.amount_eur % 1000 == 0),
             float(history.payments < ENOUGH),
         ],

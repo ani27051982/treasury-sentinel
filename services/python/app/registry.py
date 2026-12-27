@@ -29,6 +29,11 @@ class RefusedError(RuntimeError):
     """The request is understood and may not be done now."""
 
 
+def _newest(versions: list[dict], limit: int = 10) -> list[dict]:
+    """The last ones, and always the one that serves, however old it is."""
+    return [row for i, row in enumerate(versions) if i < limit or row["status"] == "SERVING"]
+
+
 class Registry:
     def __init__(self, pool: ConnectionPool) -> None:
         self.pool = pool
@@ -94,7 +99,7 @@ class Registry:
                 raise NotFoundError("There is no such model version")
             if row["requested_by"] == by:
                 raise RefusedError("Another person has to decide: you asked for this version yourself")
-            if row["status"] == "SERVING" or (row["status"] != "CANDIDATE" and not approve):
+            if row["status"] != "CANDIDATE" and not (row["status"] == "RETIRED" and approve):
                 raise RefusedError("This version is already decided")
             if approve and row["problems"]:
                 raise RefusedError(f"This version did not pass its evaluation: {row['problems'][0]}")
@@ -127,7 +132,7 @@ class Registry:
         return [
             {
                 "name": name,
-                "versions": [row for row in versions if row["name"] == name][:10],
+                "versions": _newest([row for row in versions if row["name"] == name]),
                 "training": next((run for run in runs if run["model"] == name), None),
                 "health": next((row for row in health if row["model"] == name), None),
             }
@@ -173,6 +178,16 @@ class Registry:
                 "FROM intelligence.model_version WHERE name = %s",
                 [name],
             ).fetchone()["days"]
+
+    def waits_for_approval(self, name: str) -> bool:
+        """Whether a version newer than the one that serves has not been decided yet."""
+        with self.pool.connection() as db:
+            return db.execute(
+                "SELECT EXISTS (SELECT 1 FROM intelligence.model_version WHERE name = %(name)s "
+                "AND status = 'CANDIDATE' AND version > (SELECT coalesce(max(version), 0) "
+                "FROM intelligence.model_version WHERE name = %(name)s AND status = 'SERVING')) AS waits",
+                {"name": name},
+            ).fetchone()["waits"]
 
     def add_health(self, model: str, version: int, status: str, detail: dict) -> None:
         with self.pool.connection() as db:

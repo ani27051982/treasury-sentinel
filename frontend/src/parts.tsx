@@ -47,6 +47,9 @@ const LABELS: Record<CaseStatus | Outcome, [string, string]> = {
   REFUSED: ["The rail refused", "rejected"],
 };
 
+/** Only a case without a decision can run out of time. */
+export const waits = (item: { status: CaseStatus }) => item.status === "OPEN" || item.status === "PROPOSED";
+
 export function Status({ of }: { of: { status: CaseStatus; outcome: Outcome | null } }) {
   const [text, look] = LABELS[of.outcome ?? of.status];
   return <span className={`status ${look}`}>{text}</span>;

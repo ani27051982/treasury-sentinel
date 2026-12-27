@@ -15,6 +15,8 @@ from typing import Any
 
 import snowflake.connector
 
+from app.drift import knows_history
+
 BATCH = 200
 _TABLES = (
     "CREATE SCHEMA IF NOT EXISTS RAW",
@@ -30,8 +32,8 @@ _TABLES = (
     "DATA:reasons AS REASONS, DATA:inputs AS INPUTS, AT AS SCREENED_AT "
     "FROM RAW.EVENTS WHERE TYPE = 'payment.screened'",
     "CREATE OR REPLACE VIEW CURATED.DECISIONS AS SELECT TENANT, DATA:caseId::VARCHAR AS PAYMENT_ID, "
-    "DATA:outcome::VARCHAR AS OUTCOME, DATA:byPeople::BOOLEAN AS BY_PEOPLE, DATA:inputs AS INPUTS, "
-    "AT AS CLOSED_AT FROM RAW.EVENTS WHERE TYPE = 'case.closed'",
+    "DATA:outcome::VARCHAR AS OUTCOME, DATA:byPeople::BOOLEAN AS BY_PEOPLE, DATA:reasons AS REASONS, "
+    "DATA:inputs AS INPUTS, AT AS CLOSED_AT FROM RAW.EVENTS WHERE TYPE = 'case.closed'",
     "CREATE OR REPLACE VIEW MART.HELD_PAYMENTS AS SELECT S.TENANT, TO_DATE(S.SCREENED_AT) AS DAY, P.RAIL, "
     "P.CURRENCY, P.AMOUNT_EUR, D.OUTCOME, DATEDIFF('minute', S.SCREENED_AT, D.CLOSED_AT) AS MINUTES "
     "FROM CURATED.SCREENINGS S JOIN CURATED.PAYMENTS P ON P.PAYMENT_ID = S.PAYMENT_ID "
@@ -123,11 +125,15 @@ class Warehouse:
     def decided(self, limit: int = 50_000) -> list[tuple[dict[str, float], int]]:
         """Inputs of payments that two people decided about, with 1 where they rejected it."""
         rows = self._run(
-            "SELECT INPUTS, OUTCOME FROM CURATED.DECISIONS WHERE BY_PEOPLE AND OUTCOME IN ('RELEASED', 'REJECTED') "
-            "ORDER BY CLOSED_AT DESC LIMIT %s",
+            "SELECT INPUTS, OUTCOME, REASONS FROM CURATED.DECISIONS WHERE BY_PEOPLE "
+            "AND OUTCOME IN ('RELEASED', 'REJECTED') ORDER BY CLOSED_AT DESC LIMIT %s",
             [limit],
         )
-        return [(values, int(outcome == "REJECTED")) for text, outcome in rows if (values := json.loads(text))]
+        return [
+            (values, int(outcome == "REJECTED"))
+            for text, outcome, reasons in rows
+            if (values := json.loads(text)) and knows_history(json.loads(reasons or "[]"))
+        ]
 
 
 def _plain(value: Any) -> Any:

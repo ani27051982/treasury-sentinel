@@ -57,4 +57,15 @@ class ModelAndReportTest extends Platform {
                 "2026-12-01,SWIFT,EUR,2,,,,,,12.5,", "\"'=1+1\",\"a,\"\"b\"\"\",\"'-x\",,,,,,,,");
         mvc.perform(get("/api/v1/reports/held-payments?month=x").with(as("otto", "AUDITOR"))).andExpect(status().isBadRequest());
     }
+
+    @Test
+    void reportsThatFailDoNotCloseTheModelsPage() throws Exception {
+        RISK.broken = 503;
+        for (int i = 0; i < 12; i++) {
+            mvc.perform(get("/api/v1/reports/held-payments?month=2026-12").with(as("otto", "AUDITOR")))
+                    .andExpect(status().isServiceUnavailable());
+        }
+        RISK.broken = 0;
+        mvc.perform(get("/api/v1/models").with(as("vera", "VIEWER"))).andExpect(status().isOk());
+    }
 }

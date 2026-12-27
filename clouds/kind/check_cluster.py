@@ -19,22 +19,26 @@ def main() -> None:
     check(call("GET", "/api/v1/cases").status == 401, "the API asks for a sign-in")
     aurora, ravi, mona = Person("aurora-payments"), Person("ravi"), Person("mona")
     first = held_case(aurora, ravi, f"kind-{secrets.token_hex(4)}")
-    second = held_case(aurora, ravi, f"kind-{secrets.token_hex(4)}")
+    # The rail does this one without an answer and is asked for about 20 seconds, so its saga is under way.
+    second = held_case(aurora, ravi, f"kind-silent-{secrets.token_hex(4)}")
     wait_for(lambda: ravi.get(f"/cases/{first}")["recommendation"], "the investigation gave advice", 90)
     decide(first, ravi, mona)
-    released = lambda case: ravi.get(f"/cases/{case}")["outcome"] == "RELEASED"  # noqa: E731
+    released = lambda case: ravi.get(f"/cases/{case}").body.get("outcome") == "RELEASED"  # noqa: E731
     wait_for(lambda: released(first), "two people released a payment", 60)
 
     decide(second, ravi, mona)
     kubectl = ["kubectl", "--context", "kind-kind", "-n", "treasury"]
-    pod = "pod/treasury-sentinel-treasury-api-0"
-    subprocess.run([*kubectl, "delete", pod, "--grace-period=0", "--force"], check=True)
-    wait_for(lambda: released(second), "one more, though a pod of the API was killed meanwhile", 180)
-    refused = subprocess.run(
-        [*kubectl, "exec", "deploy/redis", "--", "wget", "-T", "5", "-qO-",
-         "http://treasury-sentinel-risk-service:8000/health"], capture_output=True
-    )  # fmt: skip
-    check(refused.returncode != 0, "and no stranger in the cluster reaches the risk service")
+    # Either pod may hold the saga, so both have to go.
+    pods = ["pods", "-l", "app.kubernetes.io/component=treasury-api"]
+    subprocess.run([*kubectl, "delete", *pods, "--grace-period=0", "--force"], check=True)
+    wait_for(lambda: released(second), "one more, though the pods of the API were killed meanwhile", 300)
+
+    def stranger(url: str) -> bool:
+        command = ["exec", "deploy/redis", "--", "wget", "-T", "5", "-qO", "/dev/null", url]
+        return subprocess.run([*kubectl, *command], capture_output=True).returncode == 0
+
+    check(stranger("http://keycloak:8080/realms/treasury"), "another pod of the cluster reaches what is open")
+    check(not stranger("http://treasury-sentinel-risk-service:8000/health"), "but not the risk service")
 
 
 if __name__ == "__main__":

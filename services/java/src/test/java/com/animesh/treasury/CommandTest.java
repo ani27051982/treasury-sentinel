@@ -158,4 +158,19 @@ class CommandTest extends Platform {
         assertThat(commands.sweep()).isPositive();
         eventually(() -> stateOf(id).equals("EXPIRED"));
     }
+
+    /** Two replicas can pick up the same case. The one that comes last must not open it again. */
+    @Test
+    void aLateQuestionDoesNotOpenAClosedCase() throws Exception {
+        UUID id = decidedOnly("late-question");
+        String command = steps.prepare(id.toString(), 1);
+        steps.send(command);
+        steps.finish(id.toString(), command);
+        RAIL.silentFor.put(command, 1);
+        assertThat(steps.ask(command).status()).isEqualTo(RailCommand.Status.UNKNOWN);
+        assertThat(steps.ask(command).status()).isEqualTo(RailCommand.Status.DONE);
+        JsonNode closed = detail(id);
+        assertThat(closed.get("status").asString()).isEqualTo("CLOSED");
+        assertThat(closed.get("commands").get(0).get("status").asString()).isEqualTo("DONE");
+    }
 }

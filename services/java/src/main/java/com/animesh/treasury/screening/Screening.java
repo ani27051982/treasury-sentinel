@@ -25,6 +25,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -121,14 +122,19 @@ public class Screening {
         return forecasts.rates().values().stream().collect(Collectors.toMap(Rate::currency, Rate::perEur));
     }
 
-    /** Takes waiting payments for this replica only. A claim that ran out belongs to a replica that stopped. */
+    /**
+     * Takes waiting payments for this replica only. A claim that ran out belongs to a replica that stopped. The
+     * companies come in one order, because each audit trail is locked until a batch is stored: two replicas that
+     * lock the same two in opposite orders would wait for each other.
+     */
     private List<Payment> claim() {
         Instant now = clock.instant();
         return transaction.execute(tx -> sql.sql("UPDATE payment SET claimed_until = :until WHERE id IN (SELECT id FROM payment "
                 + "WHERE status = 'RECEIVED' AND (claimed_until IS NULL OR claimed_until < :now) "
                 + "ORDER BY received_at LIMIT :limit FOR UPDATE SKIP LOCKED) RETURNING *")
                 .param("until", Outbox.utc(now.plus(settings.screening().claimFor()))).param("now", Outbox.utc(now))
-                .param("limit", settings.screening().batch()).query(Payment.class).list());
+                .param("limit", settings.screening().batch()).query(Payment.class).stream()
+                .sorted(Comparator.comparing(Payment::tenant)).toList());
     }
 
     private void store(Payment payment, Score score, String modelVersion, Policy policy) {

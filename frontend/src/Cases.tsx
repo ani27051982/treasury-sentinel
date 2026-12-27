@@ -1,9 +1,9 @@
 // Author: Animesh Kumar Dubey
 import { useState } from "react";
 import type { CasePage, CaseSummary } from "./api";
-import { left, money, rail, time } from "./format";
+import { exact, left, rail, time } from "./format";
 import { useLive } from "./live";
-import { Loaded, Panel, Score, Status } from "./parts";
+import { Loaded, Panel, Score, Status, waits } from "./parts";
 
 export function CaseTable({ cases, empty }: { cases: CaseSummary[]; empty: string }) {
   if (cases.length === 0) return <p className="quiet">{empty}</p>;
@@ -15,10 +15,10 @@ export function CaseTable({ cases, empty }: { cases: CaseSummary[]; empty: strin
           {cases.map((item) => (
             <tr key={item.id}>
               <td><a className="case-link" href={`#/cases/${item.id}`}>{item.number}</a><small>{item.reason ?? "No single reason"}</small></td>
-              <td><b>{money(item.amount, item.currency)}</b><small>{rail(item.rail)} from {item.accountId}</small></td>
+              <td><b>{exact(item.amount, item.currency)}</b><small>{rail(item.rail)} from {item.accountId}</small></td>
               <td><Score value={item.score} /></td>
               <td><Status of={item} />{item.maker && <small>Proposed by {item.maker}</small>}</td>
-              <td>{item.status === "CLOSED" ? `Opened ${time(item.openedAt)}` : left(item.dueAt)}</td>
+              <td>{waits(item) ? left(item.dueAt) : `Opened ${time(item.openedAt)}`}</td>
             </tr>
           ))}
         </tbody>

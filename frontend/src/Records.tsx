@@ -38,17 +38,17 @@ export function Audit() {
         )}
         <label className="search">Case or model<input value={subject} placeholder="PAY-20001" onChange={(event) => { setSubject(event.target.value.trim()); setBefore(undefined); }} /></label>
         <Loaded from={live}>
-          {(entries) => entries.length === 0 ? <p className="quiet">There is no entry.</p> : (
+          {(entries) => (
             <>
-              <div className="table-wrap">
+              {entries.length === 0 ? <p className="quiet">There is no entry.</p> : <div className="table-wrap">
                 <table>
                   <thead><tr><th scope="col">No.</th><th scope="col">When</th><th scope="col">Who</th><th scope="col">What</th><th scope="col">Details</th></tr></thead>
                   <tbody>{entries.map((entry) => <tr key={entry.seq}><td title={entry.hash}>{entry.seq}</td><td>{time(entry.at)}</td><td>{entry.actor}</td><td><b>{words(entry.action)}</b><small>{entry.subject}</small></td><td className="long">{details(entry)}</td></tr>)}</tbody>
                 </table>
-              </div>
+              </div>}
               <div className="pager">
                 <button type="button" disabled={before === undefined} onClick={() => setBefore(undefined)}>Newest</button>
-                <button type="button" disabled={entries.at(-1)!.seq === 1} onClick={() => setBefore(entries.at(-1)!.seq)}>Older</button>
+                <button type="button" disabled={(entries.at(-1)?.seq ?? 1) === 1} onClick={() => setBefore(entries.at(-1)!.seq)}>Older</button>
               </div>
             </>
           )}

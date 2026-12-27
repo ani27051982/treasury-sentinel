@@ -63,7 +63,7 @@ it("lets a second person confirm with a note", async () => {
     commands: [{ id: "x", action: "RELEASE", status: "DONE", reference: "RAIL-1", detail: null, statusChecks: 2, updatedAt: "2026-12-09T12:29:00Z" }, { id: "y", action: "RELEASE", status: "SENDING", reference: null, detail: null, statusChecks: 0, updatedAt: "2026-12-09T12:21:00Z" }],
   });
   const api = backend({
-    "GET /cases/c-1": [detail({ status: "PROPOSED", proposals: [proposal()] }), detail({ status: "CONFIRMED", proposals: [] }), closed],
+    "GET /cases/c-1": [detail({ status: "PROPOSED", proposals: [proposal()] }), detail({ status: "CONFIRMED", proposals: [proposal({ status: "CONFIRMED", checker: "mona", decidedAt: "2026-12-09T12:20:00Z" })] }), closed],
     "POST /cases/c-1/confirmations": [{}],
   });
   await show();
@@ -71,6 +71,8 @@ it("lets a second person confirm with a note", async () => {
   await userEvent.type(screen.getByLabelText("Note"), "Looks right");
   await userEvent.click(screen.getByRole("button", { name: "Confirm: release the payment" }));
   expect(await screen.findByText(/Both people agreed/)).toBeVisible();
+  expect(screen.queryByText(/ left$/)).toBeNull();
+  expect(screen.queryByText(/rejected when the time is over/)).toBeNull();
   expect(api.of("POST /cases/c-1/confirmations")[0].body).toEqual({ proposalId: "p-1", answer: "CONFIRM", note: "Looks right" });
   expect(await screen.findByText(/This case is closed since/, {}, { timeout: 5000 })).toBeVisible();
   const history = screen.getByRole("region", { name: "History" });
@@ -118,4 +120,15 @@ it("says when there is no such case and forgets an answer for a page that was le
   await act(async () => late(detail()));
   rerender(<App />);
   expect(screen.getByText("There is no such case")).toBeVisible();
+});
+
+it("shows the exact amount, and does not say that people agreed when their time ran out", async () => {
+  signIn("approver");
+  const late = proposal({ status: "EXPIRED", decidedAt: "2026-12-10T12:00:00Z", note: "Nobody answered in time" });
+  backend({ "GET /cases/c-1": [detail({ status: "CHECKING", amount: 1_099_999.55, currency: "USD", amountEur: 999_999.6, proposals: [late] })] });
+  await show();
+  expect(screen.getByRole("heading", { name: "US$1,099,999.55" })).toBeVisible();
+  expect(screen.getByText("€999,999.60")).toBeVisible();
+  expect(screen.getByText(/Nobody decided in time, so the payment is rejected. The payment rail is being told/)).toBeVisible();
+  expect(screen.queryByText(/Both people agreed/)).toBeNull();
 });

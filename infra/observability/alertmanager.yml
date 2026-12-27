@@ -21,8 +21,3 @@ receivers:
     email_configs:
       - to: operations@treasury-sentinel.invalid
         send_resolved: true
-inhibit_rules:
-  # When a service is down, its other alerts add nothing.
-  - source_matchers: [alertname="ServiceDown"]
-    target_matchers: [severity="warning"]
-    equal: [job]

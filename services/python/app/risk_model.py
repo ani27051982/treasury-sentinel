@@ -7,7 +7,7 @@ from dataclasses import asdict
 
 import numpy as np
 
-from app.features import FEATURES, NAMES, History, Payment, vector
+from app.features import FEATURES, NAMES, WITHOUT_HISTORY, History, Payment, vector
 from app.network import Network
 
 NAME = "payment-risk"
@@ -50,21 +50,26 @@ class RiskModel:
                 "id": payment.id,
                 "score": round(float(score), 4),
                 "complete": history.complete,
-                "reasons": _reasons(row, history),
+                "reasons": _reasons(row, values > self.usual, history),
                 "inputs": {name: round(float(value), 4) for name, value in zip(NAMES, values, strict=True)},
             }
             for payment, history, score, row, values in zip(payments, histories, scores, pushes, inputs, strict=True)
         ]
 
 
-def _reasons(pushes: np.ndarray, history: History) -> list[dict]:
-    order = np.argsort(-pushes)[:4]
+def _reasons(pushes: np.ndarray, raised: np.ndarray, history: History) -> list[dict]:
+    """Every text says that a value is high, so only a raised one may be a reason. And without the history
+    nobody knows whether, for example, the beneficiary is new."""
+    told = [
+        i
+        for i in np.argsort(-pushes)
+        if pushes[i] >= _LEAST and raised[i] and (history.complete or NAMES[i] in WITHOUT_HISTORY)
+    ]
     return [
         {
             "code": FEATURES[i].code,
             "text": FEATURES[i].explain.format(**asdict(history)),
             "weight": round(float(pushes[i]), 3),
         }
-        for i in order
-        if pushes[i] >= _LEAST
+        for i in told[:4]
     ]

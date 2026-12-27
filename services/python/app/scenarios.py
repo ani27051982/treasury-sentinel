@@ -35,7 +35,9 @@ def simulate(
 ) -> dict:
     """``rate_moves`` says by how many percent each currency gains against the euro."""
     revalued = sum(
-        (exposure or {}).get(currency, 0.0) * percent / 100 for currency, percent in (rate_moves or {}).items()
+        (exposure or {}).get(currency, 0.0) * percent / 100
+        for currency, percent in (rate_moves or {}).items()
+        if currency != "EUR"  # it cannot move against itself
     )
     base, changed = [], []
     extra, before = 0.0, available

@@ -1353,6 +1353,8 @@ metadata:
     app.kubernetes.io/managed-by: Helm
     helm.sh/chart: treasury-sentinel-0.2.0
 spec:
+  # A Job cannot be changed. Gone soon after its work, it does not stand in the way of the next upgrade.
+  ttlSecondsAfterFinished: 300
   backoffLimit: 10
   template:
     metadata:

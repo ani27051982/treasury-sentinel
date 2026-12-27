@@ -2,7 +2,7 @@
 # PostgreSQL (RDS), Valkey (ElastiCache Serverless) and Kafka (MSK Serverless with IAM auth).
 
 # --- PostgreSQL -----------------------------------------------------------------------------
-# One instance holds the platform (with pgvector) and the database "keycloak".
+# One instance for the platform (with pgvector). Keycloak can use it too: make the database "keycloak" in it.
 
 resource "random_password" "db" {
   length = 32

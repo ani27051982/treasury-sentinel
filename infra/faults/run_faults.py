@@ -80,9 +80,16 @@ def alerts() -> list[dict]:
     return call("GET", "http://localhost:9093/api/v2/alerts?active=true").body
 
 
+def small(name: str, eur: float, **more: str) -> Answer:
+    """An ordinary payment at home. Each comes from an account of its own: many in one hour from the same one
+    look like a fraud to the model, above all at night and at weekends, and it would rightly hold them."""
+    here = {"accountId": f"DEMO-AUR-{RUN}-{name}", "rail": "SWIFT", "beneficiaryCountry": "DE"}
+    return aurora.pay(f"{RUN}-{name}-small", eur, f"DEMODE-{RUN}-{name}", **here, **more)
+
+
 def ordinary(name: str) -> str:
     """A small payment to a receiver at home, which passes when everything works."""
-    taken = aurora.pay(f"{RUN}-{name}-small", 120.35, "DEMODE000000000777", beneficiaryCountry="DE")
+    taken = small(name, 120.35)
     check(taken.status == 202, f"an ordinary payment was taken ({taken.status})", quiet=True)
     return taken["id"]
 
@@ -103,7 +110,8 @@ def model_away() -> None:
         wait_for(lambda: all(status(p) == "HELD" for p in payments), "15 ordinary payments were held", 60)
         why = ravi.get(f"/cases/{payments[0]}").text
         check("SCORING_UNAVAILABLE" in why, "and their cases say why")
-        check(ravi.get("/overview").status == 200, "the console works meanwhile")
+        says = lambda: ravi.get("/overview").body.get("scoringAnswers") is False  # noqa: E731
+        wait_for(says, "the console says that every payment is held", 200)
         expect_alert("ScoringBreakerOpen", since)
     check(all(status(p) == "HELD" for p in payments), "they still wait for people")
     left = iter(range(1000))
@@ -197,10 +205,10 @@ def redis_away() -> None:
 
 def database_away() -> None:
     """The one thing that everything needs. Nobody is told that a payment was taken when it was not."""
-    same = {"beneficiaryCountry": "DE", "requestedAt": stamp()}  # a repeat has to be the same in everything
+    at = stamp()  # a repeat has to be the same in everything
 
     def send() -> list[Answer]:
-        return [aurora.pay(f"{RUN}-dark-{n}", 80.35, "DEMODE000000000777", **same) for n in range(3)]
+        return [small(f"dark-{n}", 80.35, requestedAt=at) for n in range(3)]
 
     compose("stop", "postgres")
     print("\n-- the database is stopped", flush=True)

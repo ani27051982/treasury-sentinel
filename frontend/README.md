@@ -15,7 +15,7 @@ that Keycloak knows:
 ```bash
 docker compose -f docker-compose.yml -f docker-compose.test.yml up --build --wait
 docker compose stop gateway
-npm ci && npm run dev
+cd frontend && npm ci && npm run dev
 ```
 
 | Command | Does |

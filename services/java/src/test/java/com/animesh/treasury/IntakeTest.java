@@ -110,4 +110,32 @@ class IntakeTest extends Platform {
         }
         assertThat(positions.current(company)).extracting(p -> p.available().intValue()).isEqualTo(List.of(105));
     }
+
+    @Test
+    void anAmountThatCannotBeStoredIsRefusedAndNotTriedAgain() throws Exception {
+        send(key("large"), payment("ACC-1", "9999999999999999.99", "GBP", Instant.now()))
+                .andExpect(status().isUnprocessableContent()).andExpect(header().doesNotExist("Retry-After"));
+    }
+
+    @Test
+    void aBalanceAfterRedisLostItsDataBringsTheOtherAccountsBack() throws Exception {
+        Instant noon = Instant.parse("2026-12-10T12:00:00Z");
+        balance("ACC-1", "EUR", "500.00", noon);
+        balance("ACC-2", "EUR", "70.00", noon);
+        redis.delete("position:" + company);
+        balance("ACC-2", "EUR", "80.00", noon.plusSeconds(60));
+        assertThat(positions.current(company)).extracting(p -> p.accountId() + " " + p.balance())
+                .containsExactly("ACC-1 500.00", "ACC-2 80.00");
+    }
+
+    @Test
+    void aBalanceThatRedisMissedIsPutRightByAReload() throws Exception {
+        Instant noon = Instant.parse("2026-12-10T12:00:00Z");
+        balance("ACC-1", "EUR", "500.00", noon);
+        Object old = redis.opsForHash().get("position:" + company, "ACC-1");
+        balance("ACC-1", "EUR", "20.00", noon.plusSeconds(60));
+        redis.opsForHash().put("position:" + company, "ACC-1", old); // as if Redis had been away for the second one
+        positions.reload(company);
+        assertThat(positions.current(company)).extracting(p -> p.balance().toPlainString()).containsExactly("20.00");
+    }
 }

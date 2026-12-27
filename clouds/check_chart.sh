@@ -26,7 +26,7 @@ for cloud in aws azure gcp; do
 done
 check "a cluster on your own machine" -f kind/values.yaml
 check "every other option" --set config.railUrl=http://rail,config.vectorStore.kind=pinecone \
-  --set config.vectorStore.pineconeIndex=cases,config.audit.keysFromSecret=true \
+  --set config.vectorStore.pineconeIndex=https://cases.example.com,config.audit.keysFromSecret=true \
   --set config.kafka.securityProtocol=SASL_SSL,config.kafka.mechanism=SCRAM-SHA-512 \
   --set publicRoute.enabled=true,publicRoute.gatewayClassName=eg,publicRoute.tlsSecret= \
   --set networkPolicy.enabled=false,imagePullSecrets[0].name=registry

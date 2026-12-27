@@ -68,6 +68,7 @@ def test_refused_lost_and_silent_payments(call):
     assert call.command("l", "pay-lost").status_code == 503
     assert call("GET", "/commands/l").status_code == 404
     assert call("POST", "/commands/l/void", "{}").json()["status"] == "VOID"
+    assert call.command("l2", "pay-lost").json()["status"] == "DONE", "only the first one is lost"
     assert call.command("s", "pay-silent").status_code == 503
     assert call("GET", "/commands/s").status_code == 503
     assert call("GET", "/commands/s").json()["status"] == "DONE"

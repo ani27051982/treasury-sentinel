@@ -27,6 +27,7 @@ final class RiskStub {
     final List<JsonNode> decisions = new CopyOnWriteArrayList<>();
     volatile int broken; // an HTTP status that every call gets, or 0
     volatile boolean empty;
+    volatile String tooLittleHistory; // a currency that gets no forecast
     volatile Runnable whileScoring = () -> { };
 
     RiskStub() {
@@ -41,6 +42,9 @@ final class RiskStub {
             forecasts.add(body);
             List<Object> all = new ArrayList<>();
             for (JsonNode series : body.get("series")) {
+                if (series.get("currency").asString().equals(tooLittleHistory)) {
+                    continue;
+                }
                 List<Object> days = new ArrayList<>();
                 for (int i = 1; i <= 7; i++) {
                     double balance = series.get("balance").asDouble();

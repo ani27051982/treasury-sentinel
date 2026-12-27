@@ -133,6 +133,64 @@ def test_a_guard_opens_rests_and_recovers():
         guard.call(lambda: guard.call(lambda: 1))
 
 
+def at_the_same_time(guard, calls):
+    """Runs the calls in threads of their own. Returns how each one ended, and how long all of them took."""
+    ends, began = [], time.monotonic()
+
+    def one(fn):
+        try:
+            ends.append(guard.call(fn))
+        except Unavailable as error:
+            ends.append(str(error))
+
+    threads = [threading.Thread(target=one, args=(fn,)) for fn in calls]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    return ends, time.monotonic() - began
+
+
+def test_calls_behind_a_guard_run_side_by_side():
+    together = threading.Barrier(3, timeout=5)  # breaks when they come one after the other
+    ends, _ = at_the_same_time(Guard("thing", failures=3, open_for=60, at_once=3), [together.wait] * 3)
+    assert sorted(ends) == [0, 1, 2]
+
+
+def test_a_breaker_counts_calls_that_run_side_by_side():
+    guard, together = Guard("thing", failures=2, open_for=60, at_once=4), threading.Barrier(4, timeout=5)
+
+    def fail():
+        together.wait()
+        raise httpx.ConnectError("refused")
+
+    def late():
+        together.wait()
+        time.sleep(0.3)
+        return "late"
+
+    ends, _ = at_the_same_time(guard, [fail, fail, fail, late])
+    assert guard.open and "late" in ends, "an answer counts, also when others have failed since"
+
+
+def test_after_the_rest_one_call_tries_and_nobody_waits_for_it():
+    guard, trying = Guard("thing", failures=1, open_for=0.05, at_once=4), threading.Event()
+    with pytest.raises(Unavailable):
+        guard.call(lambda: {}["nothing"])
+    time.sleep(0.1)
+    answer = threading.Event()
+    trial = threading.Thread(target=guard.call, args=(lambda: (trying.set(), answer.wait(5)),))
+    trial.start()
+    assert trying.wait(5)
+    began = time.monotonic()
+    with pytest.raises(Unavailable, match="resting"):
+        guard.call(lambda: "too early")
+    assert time.monotonic() - began < 1
+    answer.set()
+    trial.join()
+    assert guard.call(lambda: "back") == "back"
+
+
 class Metrics(MetricExporter):
     batches: list = []
 

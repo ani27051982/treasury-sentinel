@@ -44,3 +44,14 @@ it("drops an answer that belongs to another page and loads nothing without a pat
   await act(() => result.current.reload());
   expect(api.calls).toHaveLength(2);
 });
+
+it("keeps the newer answer when an older one arrives after it", async () => {
+  let slow: (value: unknown) => void = () => undefined;
+  const api = backend({ "GET /a": [() => new Promise((done) => { slow = done; }), { status: "PROPOSED" }] });
+  const { result } = renderHook(() => useLive<{ status: string }>("/a"));
+  await waitFor(() => expect(api.calls).toHaveLength(1));
+  await act(() => result.current.reload());
+  expect(result.current.data).toEqual({ status: "PROPOSED" });
+  await act(async () => slow({ status: "OPEN" }));
+  expect(result.current.data).toEqual({ status: "PROPOSED" });
+});

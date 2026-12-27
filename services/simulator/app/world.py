@@ -209,7 +209,10 @@ def suspicious(account: Account, key: str, at: datetime) -> list[Payment]:
 
 
 def past_payments(now: datetime, days: int) -> list[Payment]:
-    """Ordinary days, and two suspicious payments for each company since yesterday."""
+    """Ordinary days, and two suspicious patterns on each of four accounts since yesterday.
+
+    Those go by the last half day and not by the minute, so a feed that restarts repeats them exactly.
+    """
     found = []
     for back in range(days, 0, -1):
         day = now.date() - timedelta(days=back)
@@ -218,10 +221,11 @@ def past_payments(now: datetime, days: int) -> list[Payment]:
             for number in range(max(round(random_.gauss(account.per_day, 1)), 1)):
                 at = datetime.combine(day, time(8), UTC) + timedelta(seconds=random_.randrange(9 * 3600))
                 found.append(ordinary(account, f"pay-{account.number}-{day}-{number}", at))
+    half = now.replace(hour=now.hour // 12 * 12, minute=0, second=0, microsecond=0)
     for account in (ACCOUNTS[0], ACCOUNTS[2], ACCOUNTS[4], ACCOUNTS[5]):
         for number in range(2):
-            key = f"odd-{account.number}-{now.date()}-{number}"
-            found += suspicious(account, key, now - timedelta(hours=9 * number + 1))
+            key = f"odd-{account.number}-{half:%Y-%m-%d-%H}-{number}"
+            found += suspicious(account, key, half - timedelta(hours=9 * number + 1))
     return sorted((p for p in found if p.at <= now), key=lambda p: p.at)
 
 

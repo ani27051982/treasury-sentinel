@@ -45,6 +45,15 @@ def test_the_past_is_the_same_each_time():
     assert len(shared) > 100 and all(later[p.key] == p for p in shared)
 
 
+def test_a_feed_that_restarts_repeats_the_suspicious_payments_too():
+    """The treasury service refuses a known key with another content, so a repeat has to be exact."""
+    first, again = ({p.key: p for p in world.past_payments(NOW + timedelta(minutes=m), 20)} for m in (0, 95))
+    odd = [key for key in first if key.startswith("odd-")]
+    assert odd and all(again[key] == first[key] for key in first)
+    ages = [NOW - first[key].at for key in odd]
+    assert timedelta(0) < min(ages) and max(ages) < timedelta(days=1)
+
+
 def test_free_days_have_no_payments_and_no_moves():
     account = world.ACCOUNTS[0]
     assert world.closing_balance(account, date(2026, 12, 6)) == world.closing_balance(account, date(2026, 12, 4))

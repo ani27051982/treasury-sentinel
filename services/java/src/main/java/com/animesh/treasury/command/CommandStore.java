@@ -33,9 +33,10 @@ class CommandStore {
                 .params(Outbox.utc(now), id).update() == 1;
     }
 
+    /** A final result stays: a question that another replica asked may come back later and know less. */
     void result(String id, RailResult result, boolean asked, Instant now) {
         sql.sql("UPDATE rail_command SET status = ?, reference = ?, detail = ?, status_checks = status_checks + ?, "
-                + "updated_at = ? WHERE id = ?")
+                + "updated_at = ? WHERE id = ? AND status NOT IN ('DONE', 'REFUSED', 'VOID')")
                 .params(result.status().name(), result.reference(), result.detail(), asked ? 1 : 0, Outbox.utc(now), id)
                 .update();
     }

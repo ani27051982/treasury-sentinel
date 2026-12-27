@@ -1,9 +1,9 @@
 // Author: Animesh Kumar Dubey
 import { useState } from "react";
 import { has, post, type Action, type Advice, type CaseDetail, type Proposal } from "./api";
-import { left, money, percent, rail, time, words } from "./format";
+import { exact, left, money, percent, rail, time, words } from "./format";
 import { useAction, useLive } from "./live";
-import { Loaded, Panel, Refusal, Score, Status } from "./parts";
+import { Loaded, Panel, Refusal, Score, Status, waits } from "./parts";
 
 const DOES = { RELEASE: "Release the payment", REJECT: "Send the payment back", ESCALATE: "Look closer before you decide" };
 
@@ -35,13 +35,13 @@ function Facts({ item }: { item: CaseDetail }) {
     ["From", item.accountId],
     ["To", `Account ${item.beneficiary} in ${new Intl.DisplayNames("en", { type: "region" }).of(item.beneficiaryCountry)}`],
     ["Rail", rail(item.rail)],
-    ["In euros", money(item.amountEur)],
+    ["In euros", exact(item.amountEur, "EUR")],
     ["Purpose", item.purpose ?? "None given"],
     ["Asked for", time(item.requestedAt)],
   ];
   const heaviest = Math.max(...item.reasons.map((reason) => reason.weight), 0.01);
   return (
-    <Panel kicker={item.number} title={money(item.amount, item.currency)} side={<Status of={item} />}>
+    <Panel kicker={item.number} title={exact(item.amount, item.currency)} side={<Status of={item} />}>
       <dl className="facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
       <h3>Why it was held <Score value={item.score} /></h3>
       <ul className="reasons">
@@ -59,8 +59,7 @@ function Facts({ item }: { item: CaseDetail }) {
 
 function Investigation({ item, reload }: { item: CaseDetail; reload: () => Promise<void> }) {
   const { busy, error, run } = useAction();
-  const waiting = item.status === "OPEN" || item.status === "PROPOSED";
-  const again = has("risk-officer") && waiting && (
+  const again = has("risk-officer") && waits(item) && (
     <button type="button" className="plain" disabled={busy} onClick={() => run(async () => { await post(`/cases/${item.id}/investigations`); await reload(); })}>
       Investigate again
     </button>
@@ -113,13 +112,14 @@ const Sources = ({ title, list }: { title: string; list: Advice["documents"] }) 
 
 function Decision({ item, reload }: { item: CaseDetail; reload: () => Promise<void> }) {
   const open = item.proposals.find((proposal) => proposal.status === "OPEN");
+  const agreed = item.proposals.some((proposal) => proposal.status === "CONFIRMED");
   return (
-    <Panel kicker="TWO PEOPLE" title="Decision" side={item.status !== "CLOSED" && <span className="due">{left(item.dueAt)}</span>}>
+    <Panel kicker="TWO PEOPLE" title="Decision" side={waits(item) && <span className="due">{left(item.dueAt)}</span>}>
       {item.status === "OPEN" && (has("risk-officer") ? <Propose item={item} reload={reload} /> : <p className="quiet">A risk officer has to propose what to do.</p>)}
       {open && <Answer key={open.id} item={item} proposal={open} reload={reload} />}
-      {(item.status === "CONFIRMED" || item.status === "CHECKING") && <p>Both people agreed. The payment rail is being told, and asked again if it stays silent.</p>}
+      {(item.status === "CONFIRMED" || item.status === "CHECKING") && <p>{agreed ? "Both people agreed." : "Nobody decided in time, so the payment is rejected."} The payment rail is being told, and asked again if it stays silent.</p>}
       {item.status === "CLOSED" && <p>This case is closed since {time(item.closedAt!)}.</p>}
-      {item.status !== "CLOSED" && <p className="quiet">Without a decision the payment is rejected when the time is over.</p>}
+      {waits(item) && <p className="quiet">Without a decision the payment is rejected when the time is over.</p>}
     </Panel>
   );
 }

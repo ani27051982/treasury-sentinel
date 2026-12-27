@@ -2,9 +2,11 @@
 package com.animesh.treasury.market;
 
 import com.animesh.treasury.config.Problem;
+import com.animesh.treasury.config.TreasuryProperties;
 import com.animesh.treasury.outbox.Outbox;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
+import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
@@ -20,9 +22,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class MarketData {
     private static final BigDecimal LARGEST_MOVE = new BigDecimal("0.25");
     private final JdbcClient sql;
+    private final TreasuryProperties.Intake settings;
+    private final Clock clock;
 
-    public MarketData(JdbcClient sql) {
+    public MarketData(JdbcClient sql, TreasuryProperties properties, Clock clock) {
         this.sql = sql;
+        this.settings = properties.intake();
+        this.clock = clock;
     }
 
     public record Rate(String currency, BigDecimal perEur, Instant asOf) {
@@ -56,10 +62,14 @@ public class MarketData {
 
     /**
      * Stores an update; an older one than what is stored changes nothing. A rate that jumps by more
-     * than a quarter is far more likely a broken feed than a market, so it stops the message.
+     * than a quarter is far more likely a broken feed than a market, so it stops the message. So does a
+     * time in the future: every true rate until then would be older and change nothing.
      */
     @Transactional
     public void apply(Update update) {
+        if (update.asOf().isAfter(clock.instant().plus(settings.mayBeAhead()))) {
+            throw Problem.unusable("The rates lie in the future");
+        }
         Map<String, Rate> known = rates();
         update.perEur().forEach((currency, perEur) -> {
             Rate before = known.get(currency);
