@@ -107,6 +107,5 @@ does everything in their middle part. These things around it are not built, beca
 a real cloud account or a real bank: a web application firewall, encryption keys of your own, mutual TLS
 between services, signed images, a reporting tool such as QuickSight, and a second region with running services,
 DNS failover and copies of Kafka and Snowflake. Copies of the database and of the audit files in a second region
-are built. The large language models in the bottom row have no task here, because the advice comes from rules. In
-place of SageMaker, Vertex AI or Azure ML, the platform brings its own registry, monitor and
-trainer, so it is the same in every cloud.
+are built. There is no large language model, because the advice comes from rules. In place of SageMaker, Vertex AI
+or Azure ML, the platform brings its own registry, monitor and trainer, so it is the same in every cloud.

@@ -9,7 +9,7 @@ imagePullSecrets: []
 #   DATABASE_PASSWORD      - PostgreSQL. It becomes part of an address, so store it URL-encoded.
 #   SERVICE_CLIENT_SECRET  - the API's own account in Keycloak (client treasury-api)
 #   RAIL_SIGNING_SECRET    - signs commands to the payment rail
-#   ACCOUNT_KEY_SECRET     - turns account numbers into names that lead back to nobody
+#   ACCOUNT_KEY_SECRET     - makes the fingerprints that stand for account numbers outside the API
 #   SNOWFLAKE_PASSWORD
 #   and only where the values below say so: REDIS_URL, PINECONE_API_KEY, KAFKA_SASL_USERNAME,
 #   KAFKA_SASL_PASSWORD, KAFKA_SASL_JAAS_CONFIG, AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY

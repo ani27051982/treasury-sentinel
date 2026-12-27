@@ -87,7 +87,7 @@ made this way, with a low-level diagram for each.
 | Security | The six images of the platform, with every library in them, against known weaknesses, on each push and each Monday | `infra/scan` |
 | Kubernetes | The chart in a kind cluster, with the pods of the API killed in the middle of a decision | `clouds/kind` |
 
-The last full load run on a four-core machine took 37,434 payments: half within 8 ms and 95% within 20 ms
+A full load run on a four-core machine took 37,434 payments: half within 8 ms and 95% within 20 ms
 at 100 a second, 95% within 236 ms at 300 a second, none lost and none twice.
 
 Coverage leaves nothing out but the tests themselves.
